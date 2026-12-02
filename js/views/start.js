@@ -15,7 +15,7 @@ export function render(root, ctx) {
   // Öffnungszeit laut Salon. Ist an einem Ruhetag trotzdem jemand eingeplant, gilt der Dienstplan.
   const planned = s.staff.map(p => store.dayPlan(p.id, t)).filter(p => p && !p.sick && p.r.length).flatMap(p => p.r);
   const open = CONFIG.hours[D.dow(t)] || (planned.length ? [Math.min(...planned.map(r => r[0])), Math.max(...planned.map(r => r[1]))] : null);
-  const now = D.nowMin();
+  const now = store.now();
   const nextOpen = [1, 2, 3, 4, 5, 6, 7].map(i => (D.dow(t) + i) % 7).find(i => CONFIG.hours[i]);
   const tops = s.services.filter(x => x.top).slice(0, 4);
   const week = D.range(D.weekStart(t), 7);

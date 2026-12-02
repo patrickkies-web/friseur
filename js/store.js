@@ -4,7 +4,7 @@
 import { CONFIG } from './config.js';
 import * as D from './dates.js';
 
-const KEY = 'friseur-demo-v2';
+const KEY = 'friseur-demo-v3';
 const OCCUPIED = new Set(['booked', 'active', 'done']);
 
 let state = null;
@@ -16,7 +16,7 @@ export const uid = () => Math.random().toString(36).slice(2, 9);
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
-    return s && s.v === 2 ? s : null;
+    return s && s.v === 3 ? s : null;
   } catch { return null; }
 }
 
@@ -36,6 +36,19 @@ export function commit(silent) {
 }
 
 export function reset() { state = seed(); commit(); }
+
+/* ---------- Uhrzeit ---------- */
+
+// Die Demo hat eine eigene Uhr, damit der Echtbetrieb zu jeder Tageszeit etwas zeigt:
+// Sie steht am Tag der Beispieldaten kurz nach dem laufenden Termin. Ohne Demo-Zeit gilt die echte Uhr.
+export const isDemoTime = () => state.demoTime != null && state.demoDay === D.today();
+export const now = () => (isDemoTime() ? state.demoTime : D.nowMin());
+
+export function setDemoTime(min) {
+  state.demoTime = min == null ? null : Math.max(0, Math.min(23 * 60 + 59, min));
+  state.demoDay = D.today();
+  commit();
+}
 
 /* ---------- Lesen ---------- */
 
@@ -72,7 +85,7 @@ export function freeSlots(date, dur, staffId) {
   const t = D.today();
   if (date < t) return [];
   const step = CONFIG.slotStep;
-  const earliest = date === t ? D.nowMin() + 15 : 0;
+  const earliest = date === t ? now() + 15 : 0;
   const out = new Map();
   const dayAppts = byDate(date).filter(a => OCCUPIED.has(a.status));
   for (const s of state.staff) {
@@ -411,5 +424,5 @@ function seed() {
   const later = appts.find(a => a.date > D.addDays(t, 8) && a.status === 'booked' && !a.customerId);
   if (later) Object.assign(later, { name: customers[5].name, customerId: customers[5].id });
 
-  return { v: 2, seededOn: t, staff, shifts, plan, categories, services, appts, customers, me: null, ui: { step: 30 } };
+  return { v: 3, seededOn: t, demoTime: current ? current.start + 10 : null, demoDay: t, staff, shifts, plan, categories, services, appts, customers, me: null, ui: { step: 30 } };
 }

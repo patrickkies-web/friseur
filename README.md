@@ -13,7 +13,7 @@ Gerüst für eine App, die man einmal baut und dann an viele Salons gibt: Kunden
 
 **Salon**
 
-- **Echtbetrieb**: Wer ist im Haus, wer ist dran, wer wartet. Aufrufen, Besuch bestätigen (gibt auf Wunsch den Stempel), nicht erschienen.
+- **Echtbetrieb**: Warteliste als Chips, die mit der Restzeit die Farbe wechseln und sich aufklappen lassen; wer dran oder überfällig ist, bekommt einen abgesetzten Rand. Dazu die gerade aktiven Gäste mit Mitarbeiter, Aufrufen, Besuch bestätigen (gibt auf Wunsch den Stempel), nicht erschienen. Jede Person sieht ihren Tag als Zeitleiste und kann durch die Tage blättern.
 - **Zentrale**: Team anlegen, Schichten auf Tage tippen, Arbeitszeit je Tag im Stundenraster malen (60, 30 oder 15 Minuten), krank melden.
 - **Kunden**: Alle Konten mit Besuchen, Abständen und Rhythmus. Zeigt, wer bald fällig oder überfällig ist.
 - **Angebot**: Eigene Kategorien, Leistungen, Preise und Kurzbeschreibungen. Änderungen stehen sofort auf der Kundenseite.
@@ -46,6 +46,10 @@ js/views/           je Bereich eine Datei
 ```
 
 Für einen neuen Salon ändert man `js/config.js` und `css/theme.css`. Den Rest teilen sich alle Salons.
+
+## Demo-Uhr
+
+Damit der Echtbetrieb zu jeder Tageszeit etwas zeigt, läuft die Demo mit einer eigenen Uhr. Sie steht am Tag der Beispieldaten kurz nach dem laufenden Termin. Ein Tipp auf die Uhrzeit im Echtbetrieb stellt sie vor oder zurück oder schaltet auf die echte Uhrzeit. Auch die freien Termine für Kunden richten sich nach dieser Uhr.
 
 ## Was die Demo noch nicht kann
 
