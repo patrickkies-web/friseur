@@ -6,12 +6,13 @@ import { h, put, icon, eur, pageHead, openSheet, closeSheet, sheetHead, field, t
 
 const DURATIONS = [15, 30, 45, 60, 75, 90, 105, 120, 150, 180, 210, 240];
 
-// Löschen erst nach einem zweiten Tipp
-function dangerButton(label, confirmLabel, fn) {
-  let sure = false;
-  return h('button', { class: 'btn btn--wide btn--danger', type: 'button', onclick: e => {
-    if (!sure) { sure = true; e.currentTarget.textContent = confirmLabel; return; }
+// Löschen geht sofort. Der Hinweis danach bietet „Rückgängig" an, deshalb gibt es keine Nachfrage.
+function deleteButton(label, fn, msg) {
+  return h('button', { class: 'btn btn--wide btn--danger', type: 'button', onclick: () => {
+    const snap = store.snapshot();
     fn();
+    closeSheet();
+    toast(msg, { undo: () => store.restore(snap) });
   } }, label);
 }
 
@@ -31,11 +32,8 @@ function categorySheet(cat) {
     field('Name', name),
     field('Kurzbeschreibung', desc, 'Freiwillig, steht klein unter der Überschrift.'),
     h('button', { class: 'btn btn--ink btn--wide', type: 'submit' }, cat ? 'Speichern' : 'Kategorie anlegen'),
-    cat ? dangerButton('Kategorie löschen', count ? `Wirklich löschen? ${plural(count, 'Leistung geht', 'Leistungen gehen')} mit verloren.` : 'Wirklich löschen?', () => {
-      store.removeCategory(cat.id);
-      closeSheet();
-      toast('Kategorie gelöscht.');
-    }) : null), { label: 'Kategorie' });
+    cat ? deleteButton('Kategorie löschen', () => store.removeCategory(cat.id),
+      count ? `Kategorie und ${plural(count, 'Leistung', 'Leistungen')} gelöscht.` : 'Kategorie gelöscht.') : null), { label: 'Kategorie' });
 }
 
 function serviceSheet(svc, catId) {
@@ -64,11 +62,7 @@ function serviceSheet(svc, catId) {
     h('label', { class: 'check' }, top, h('span', null, 'Auf der Startseite unter „Oft gebucht" zeigen')),
     h('label', { class: 'check' }, reward, h('span', null, 'Mit einem Gutschein der Stempelkarte bezahlbar')),
     h('button', { class: 'btn btn--ink btn--wide', type: 'submit' }, svc ? 'Speichern' : 'Leistung anlegen'),
-    svc ? dangerButton('Leistung löschen', 'Wirklich löschen? Gebuchte Termine bleiben bestehen.', () => {
-      store.removeService(svc.id);
-      closeSheet();
-      toast('Leistung gelöscht.');
-    }) : null), { label: 'Leistung' });
+    svc ? deleteButton('Leistung löschen', () => store.removeService(svc.id), 'Leistung gelöscht. Gebuchte Termine bleiben bestehen.') : null), { label: 'Leistung' });
 }
 
 export function render(root) {

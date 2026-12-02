@@ -16,7 +16,10 @@ export const uid = () => Math.random().toString(36).slice(2, 9);
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
-    return s && s.v === 3 ? s : null;
+    if (!s || s.v !== 3) return null;
+    // Stand von früher: feste Demo-Zeit in eine mitlaufende Uhr umrechnen
+    if (!('demoOffset' in s)) { s.demoOffset = s.demoTime != null ? s.demoTime - D.nowMin() : null; delete s.demoTime; }
+    return s;
   } catch { return null; }
 }
 
@@ -39,16 +42,23 @@ export function reset() { state = seed(); commit(); }
 
 /* ---------- Uhrzeit ---------- */
 
-// Die Demo hat eine eigene Uhr, damit der Echtbetrieb zu jeder Tageszeit etwas zeigt:
-// Sie steht am Tag der Beispieldaten kurz nach dem laufenden Termin. Ohne Demo-Zeit gilt die echte Uhr.
-export const isDemoTime = () => state.demoTime != null && state.demoDay === D.today();
-export const now = () => (isDemoTime() ? state.demoTime : D.nowMin());
+// Die Demo hat eine eigene Uhr, damit der Echtbetrieb zu jeder Tageszeit etwas zeigt.
+// Sie startet kurz nach dem laufenden Termin und läuft dann im Minutentakt mit.
+// Gespeichert ist nur der Abstand zur echten Uhr. Am nächsten Tag gilt wieder die echte Zeit.
+export const isDemoTime = () => state.demoOffset != null && state.demoDay === D.today();
+export const now = () => (isDemoTime() ? Math.max(0, Math.min(23 * 60 + 59, D.nowMin() + state.demoOffset)) : D.nowMin());
 
 export function setDemoTime(min) {
-  state.demoTime = min == null ? null : Math.max(0, Math.min(23 * 60 + 59, min));
+  state.demoOffset = min == null ? null : Math.max(0, Math.min(23 * 60 + 59, min)) - D.nowMin();
   state.demoDay = D.today();
   commit();
 }
+
+/* ---------- Rückgängig ---------- */
+
+// Vor jeder Aktion, die man zurücknehmen können soll, einen Schnappschuss nehmen.
+export const snapshot = () => JSON.stringify(state);
+export function restore(snap) { state = JSON.parse(snap); commit(); }
 
 /* ---------- Lesen ---------- */
 
@@ -290,6 +300,7 @@ export function setStatus(id, status, { stamp = true } = {}) {
     if (a.free && !lost(status) && lost(a.status)) { if (c.vouchers > 0) c.vouchers--; else a.free = false; }
   }
   a.status = status;
+  a.changed = Date.now();
   commit();
   return result;
 }
@@ -429,5 +440,5 @@ function seed() {
   const later = appts.find(a => a.date > D.addDays(t, 8) && a.status === 'booked' && !a.customerId);
   if (later) Object.assign(later, { name: customers[5].name, customerId: customers[5].id });
 
-  return { v: 3, seededOn: t, demoTime: current ? current.start + 10 : null, demoDay: t, staff, shifts, plan, categories, services, appts, customers, me: null, ui: { step: 30 } };
+  return { v: 3, seededOn: t, demoOffset: current ? current.start + 10 - D.nowMin() : null, demoDay: t, staff, shifts, plan, categories, services, appts, customers, me: null, ui: { step: 30 } };
 }

@@ -37,6 +37,32 @@ let params = null;
 let busy = false;
 let again = false;
 
+const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+// Änderungen gleiten über, statt zu springen: Der Browser blendet alt und neu weich ineinander,
+// Elemente mit gleichem Namen (z. B. ein Termin) wandern an ihren neuen Platz.
+function update(smooth) {
+  if (smooth && document.startViewTransition && !calm.matches && !document.hidden) {
+    const vt = document.startViewTransition(() => render());
+    // Kommt die nächste Änderung, bevor die vorige fertig übergeblendet ist, wird die vorige übersprungen. Das ist gewollt.
+    vt.ready.catch(() => {});
+    vt.updateCallbackDone.catch(() => {});
+  } else render();
+}
+
+// Welches Element hatte den Fokus? Nach dem Neuzeichnen soll er an derselben Stelle bleiben.
+function focusKey(el) {
+  if (!el || el === document.body || !main.contains(el)) return null;
+  if (el.id) return { id: el.id };
+  return { tag: el.tagName, label: el.getAttribute('aria-label'), text: el.textContent.trim() };
+}
+function restoreFocus(k) {
+  if (!k) return;
+  const el = k.id ? document.getElementById(k.id)
+    : [...main.querySelectorAll(k.tag)].find(x => (k.label ? x.getAttribute('aria-label') === k.label : x.textContent.trim() === k.text));
+  if (el && main.contains(el)) el.focus({ preventScroll: true });
+}
+
 const routeName = () => {
   const n = location.hash.slice(1);
   return ROUTES[n] ? n : 'start';
@@ -49,7 +75,7 @@ const ctx = {
     if (routeName() === name) render();
     else location.hash = name;
   },
-  rerender: () => render(),
+  rerender: opts => update(!!opts?.smooth),
 };
 
 function render() {
@@ -60,6 +86,7 @@ function render() {
     const route = ROUTES[name];
     const changed = name !== current;
     const y = window.scrollY;
+    const focus = changed ? null : focusKey(document.activeElement);
     if (cleanup) { cleanup(); cleanup = null; }
     if (changed) closeSheet(true);
     const p = params;
@@ -74,6 +101,7 @@ function render() {
     current = name;
     last[route.side] = name;
     window.scrollTo(0, changed ? 0 : y);
+    restoreFocus(focus);
   } finally {
     busy = false;
     if (again) { again = false; render(); }
@@ -93,6 +121,6 @@ function chrome(name, route) {
 
 document.getElementById('brand-name').textContent = CONFIG.salon.short;
 store.init();
-store.subscribe(render);
-window.addEventListener('hashchange', render);
+store.subscribe(() => update(true));
+window.addEventListener('hashchange', () => update(false));
 render();

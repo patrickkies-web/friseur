@@ -111,7 +111,9 @@ export function openSheet(content, { label = 'Dialog', onClose } = {}) {
   const panel = h('div', { class: 'sheet__panel', role: 'dialog', 'aria-modal': 'true', 'aria-label': label, tabindex: '-1' },
     h('div', { class: 'sheet__grab', 'aria-hidden': 'true' }),
     h('div', { class: 'sheet__body' }, content));
-  const el = h('div', { class: 'sheet' }, h('div', { class: 'sheet__back', onclick: () => closeSheet() }), panel);
+  const back = h('div', { class: 'sheet__back', onclick: () => closeSheet() });
+  const el = h('div', { class: 'sheet' }, back, panel);
+  dragToClose(panel, back);
   const onKey = e => { if (e.key === 'Escape') closeSheet(); };
   document.addEventListener('keydown', onKey);
   sheet = { el, panel, onKey, onClose, prev: document.activeElement };
@@ -120,6 +122,43 @@ export function openSheet(content, { label = 'Dialog', onClose } = {}) {
   behind(true);
   requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('is-open')));
   panel.focus({ preventScroll: true });
+}
+
+// Am Griff oder an der Überschrift lässt sich das Blatt nach unten ziehen.
+// Ein kurzer Wisch reicht, langsames Ziehen schließt ab einem Drittel. Nach oben gibt es Widerstand.
+const BOTTOM_SHEET = window.matchMedia('(max-width: 719px)');
+
+function dragToClose(panel, back) {
+  let drag = null;
+  panel.addEventListener('pointerdown', e => {
+    if (!BOTTOM_SHEET.matches || drag || e.button) return;
+    if (!e.target.closest('.sheet__grab, .sheet__head') || e.target.closest('button, input, select, a, label')) return;
+    drag = { y: e.clientY, t: performance.now(), dy: 0, h: panel.offsetHeight };
+    try { panel.setPointerCapture(e.pointerId); } catch { /* ältere Browser */ }
+    panel.style.transition = 'none';
+    back.style.transition = 'none';
+  });
+  panel.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const raw = e.clientY - drag.y;
+    drag.dy = raw > 0 ? raw : raw * 0.15;
+    panel.style.transform = `translateY(${drag.dy}px)`;
+    back.style.opacity = String(Math.max(0, 1 - Math.max(0, drag.dy) / drag.h));
+  });
+  const end = () => {
+    if (!drag) return;
+    const { dy, t, h: height } = drag;
+    drag = null;
+    const fast = dy / Math.max(1, performance.now() - t) > 0.11;
+    panel.style.transition = '';
+    back.style.transition = '';
+    void panel.offsetHeight; // Übergang wieder einschalten, bevor die Lage sich ändert
+    panel.style.transform = '';
+    back.style.opacity = '';
+    if (dy > 0 && (fast || dy > height / 3)) closeSheet();
+  };
+  panel.addEventListener('pointerup', end);
+  panel.addEventListener('pointercancel', end);
 }
 
 // Inhalt des offenen Dialogs austauschen, ohne ihn zu schließen
@@ -154,12 +193,33 @@ export const sheetHead = (title, sub) => h('div', { class: 'sheet__head' },
 
 let toastTimer = 0;
 
-export function toast(msg) {
-  const t = h('div', { class: 'toast', role: 'status' }, msg);
-  document.getElementById('toast-root').replaceChildren(t);
+// toast('Text') oder toast('Text', { undo: fn }). Mit „Rückgängig" bleibt der Hinweis länger stehen,
+// und solange Finger, Maus oder Tastatur darauf sind, verschwindet er gar nicht.
+export function toast(msg, { undo } = {}) {
+  const root = document.getElementById('toast-root');
+  let left = undo ? 6000 : 2800;
+  let since = 0;
+  const hide = () => {
+    clearTimeout(toastTimer);
+    t.classList.remove('is-in');
+    setTimeout(() => t.remove(), 220);
+  };
+  const run = () => { since = Date.now(); clearTimeout(toastTimer); toastTimer = setTimeout(hide, left); };
+  const pause = () => { clearTimeout(toastTimer); left = Math.max(1200, left - (Date.now() - since)); };
+  const t = h('div', { class: 'toast' + (undo ? ' toast--undo' : ''), role: 'status' },
+    h('span', { class: 'toast__msg' }, msg),
+    undo ? h('button', { class: 'toast__btn', type: 'button', onclick: () => { hide(); undo(); toast('Rückgängig gemacht.'); } }, icon('undo', 18), 'Rückgängig') : null);
+  // Wer den Hinweis gelesen hat und weggeht, braucht ihn nicht mehr lange
+  const resume = () => { left = Math.min(left, 1800); run(); };
+  if (undo) {
+    t.addEventListener('pointerenter', pause);
+    t.addEventListener('pointerleave', resume);
+    t.addEventListener('focusin', pause);
+    t.addEventListener('focusout', resume);
+  }
+  root.replaceChildren(t);
   requestAnimationFrame(() => requestAnimationFrame(() => t.classList.add('is-in')));
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.classList.remove('is-in'); setTimeout(() => t.remove(), 220); }, 2600);
+  run();
 }
 
 /* ---------- Formularfeld ---------- */

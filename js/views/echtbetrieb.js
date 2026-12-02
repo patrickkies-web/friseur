@@ -17,40 +17,51 @@ const firstName = p => p.name.split(' ')[0];
 
 /* ---------- Aktionen ---------- */
 
-// Der früheste wartende Termin, bevorzugt bei jemandem, der gerade frei ist
-function nextUp(list) {
+// Wer als Nächstes aufgerufen wird: der früheste wartende Gast. Ist dessen Friseur noch beschäftigt,
+// darf jemand vorrücken, dessen Friseur frei ist, aber nur, wenn sein Termin in spätestens 15 Minuten ist.
+function nextUp(list, now) {
   const busy = new Set(list.filter(a => a.status === 'active').map(a => a.staffId));
   const open = list.filter(a => a.status === 'booked');
-  return open.find(a => !busy.has(a.staffId)) || open[0] || null;
+  if (open[0] && !busy.has(open[0].staffId)) return open[0];
+  return open.find(a => !busy.has(a.staffId) && a.start <= now + 15) || open[0] || null;
+}
+
+// Jede Aktion im Echtbetrieb lässt sich im Hinweis darunter zurücknehmen. Nichts ist endgültig.
+function undoable(fn, msg) {
+  const snap = store.snapshot();
+  const res = fn();
+  toast(typeof msg === 'function' ? msg(res) : msg, { undo: () => store.restore(snap) });
 }
 
 function call(a) {
   ui.open = null;
-  store.setStatus(a.id, 'active');
-  toast(`${a.name} ist jetzt dran.`);
+  undoable(() => store.setStatus(a.id, 'active'), `${a.name} ist jetzt dran.`);
 }
 
 function confirmVisit(a) {
-  const res = store.setStatus(a.id, 'done', { stamp: ui.stamp[a.id] !== false });
+  const stamp = ui.stamp[a.id] !== false;
   delete ui.stamp[a.id];
-  toast(res.voucher ? `Karte voll: ${a.name} hat einen Gutschein bekommen.`
-    : res.stamped ? `Bestätigt. Der Stempel ist auf der Karte von ${a.name}.` : 'Besuch bestätigt.');
+  undoable(() => store.setStatus(a.id, 'done', { stamp }), res => (res.voucher ? `Karte voll: ${a.name} hat einen Gutschein bekommen.`
+    : res.stamped ? `Bestätigt. Der Stempel ist auf der Karte von ${a.name}.` : 'Besuch bestätigt.'));
 }
 
 function noShow(a) {
   ui.open = null;
-  store.setStatus(a.id, 'noshow');
-  toast(`${a.name} als nicht erschienen eingetragen.`);
+  undoable(() => store.setStatus(a.id, 'noshow'), `${a.name} als nicht erschienen eingetragen.`);
 }
+
+const backToQueue = a => undoable(() => store.setStatus(a.id, 'booked'), `${a.name} steht wieder in der Warteliste.`);
+const cancel = a => undoable(() => store.setStatus(a.id, 'cancelled'), 'Termin abgesagt.');
 
 /* ---------- Wie lange noch? Text und Farbstufe für die Warteliste ---------- */
 
 // min: Minuten bis zum geplanten Beginn. Negativ heißt: die Zeit ist schon vorbei.
+const span = m => (m < 60 ? `${m} Min.` : `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} Std.`);
+
 function urgency(min) {
-  if (min < -5) return { level: 'late', text: min <= -60 ? `seit ${Math.floor(-min / 60)} Std. überfällig` : `seit ${-min} Min. überfällig` };
+  if (min < -5) return { level: 'late', text: `seit ${span(-min)} überfällig` };
   if (min <= 0) return { level: 'due', text: 'jetzt dran' };
-  const text = min < 60 ? `in ${min} Min.` : `in ${Math.floor(min / 60)} Std.${min % 60 ? ` ${min % 60} Min.` : ''}`;
-  return { level: min <= 10 ? 'next' : min <= 30 ? 'near' : min <= 60 ? 'soon' : 'far', text };
+  return { level: min <= 10 ? 'next' : min <= 30 ? 'near' : min <= 60 ? 'soon' : 'far', text: `in ${span(min)}` };
 }
 
 /* ---------- Bausteine ---------- */
@@ -69,7 +80,7 @@ function stampLine(a, where = 'now') {
 function activeCard(a, now) {
   const p = store.staffById(a.staffId);
   const end = a.start + a.dur;
-  return h('article', { class: 'now' },
+  return h('article', { class: 'now', style: { viewTransitionName: 'a-' + a.id } },
     h('div', { class: 'now__top' },
       h('h3', { class: 'now__name' }, a.name),
       h('span', { class: 'now__staff' }, avatar(p, 32), p ? `bei ${firstName(p)}` : 'ohne Person')),
@@ -78,22 +89,25 @@ function activeCard(a, now) {
     stampLine(a),
     h('div', { class: 'now__actions' },
       h('button', { class: 'btn btn--ink', type: 'button', onclick: () => confirmVisit(a) }, icon('check', 20), 'War da, fertig'),
-      h('button', { class: 'btn btn--line', type: 'button', onclick: () => noShow(a) }, 'Nicht erschienen')));
+      h('button', { class: 'btn btn--line', type: 'button', onclick: () => noShow(a) }, 'Nicht erschienen'),
+      h('button', { class: 'btn btn--line', type: 'button', onclick: () => actionSheet(a) }, 'Mehr')));
 }
 
 // Ein wartender Gast als waagerechter Chip. Antippen klappt ihn auf.
-function queueChip(a, now) {
+function queueChip(a, now, busy) {
   const p = store.staffById(a.staffId);
   const u = urgency(a.start - now);
   const open = ui.open === a.id;
   const sick = !!store.dayPlan(a.staffId, a.date)?.sick;
+  const due = u.level === 'due' || u.level === 'late';
+  const flag = sick ? h('small', { class: 'is-sick' }, 'krank') : busy.has(a.staffId) ? h('small', null, 'beschäftigt') : null;
   const more = h('div', { class: 'q__more', inert: !open },
     h('div', { class: 'q__inner' }, h('div', { class: 'q__pad' },
       h('p', { class: 'q__detail' }, `${a.label}, ${a.dur} Min.${p ? ', bei ' + p.name : ''}`),
       sick ? h('p', { class: 'q__warn' }, `${firstName(p)} ist heute krank gemeldet. Sag dem Gast Bescheid oder sag den Termin über „Mehr" ab.`) : null,
       h('div', { class: 'q__actions' },
         h('button', { class: 'btn btn--small btn--ink', type: 'button', onclick: () => call(a) }, icon('bell', 16), 'Aufrufen'),
-        h('button', { class: 'btn btn--small btn--line', type: 'button', onclick: () => noShow(a) }, 'Nicht erschienen'),
+        due ? h('button', { class: 'btn btn--small btn--line', type: 'button', onclick: () => noShow(a) }, 'Nicht erschienen') : null,
         h('button', { class: 'btn btn--small btn--line', type: 'button', onclick: () => actionSheet(a) }, 'Mehr')))));
   const head = h('button', { class: 'q__head', type: 'button', 'aria-expanded': String(open), onclick: () => {
     // Ohne Neuzeichnen umschalten, damit das Aufklappen weich läuft
@@ -108,8 +122,8 @@ function queueChip(a, now) {
   } },
     h('span', { class: 'q__when num' }, u.text),
     h('span', { class: 'q__who' }, h('strong', { class: 'q__name' }, a.name), h('span', { class: 'q__time num' }, `${D.time(a.start)} Uhr`)),
-    h('span', { class: 'q__staff' }, avatar(p, 26), h('span', null, p ? firstName(p) : 'offen', sick ? h('small', null, 'krank') : null)));
-  const el = h('div', { class: `q q--${u.level}` + (open ? ' is-open' : ''), 'data-id': a.id }, head, more);
+    h('span', { class: 'q__staff' }, avatar(p, 26), h('span', null, p ? firstName(p) : 'offen', flag)));
+  const el = h('div', { class: `q q--${u.level}` + (open ? ' is-open' : ''), 'data-id': a.id, style: { viewTransitionName: 'a-' + a.id } }, head, more);
   return el;
 }
 
@@ -118,22 +132,24 @@ function actionSheet(a) {
   const p = store.staffById(a.staffId);
   const act = (label, fn, cls = 'btn--fog') => h('button', { class: 'btn btn--wide ' + cls, type: 'button', onclick: () => { closeSheet(); fn(); } }, label);
   const open = a.status === 'booked' || a.status === 'active';
+  const reached = a.date <= D.today(); // ob jemand da war, lässt sich erst am Tag selbst sagen
   openSheet(h('div', { class: 'form' },
     sheetHead(a.name, `${D.relDay(a.date)} um ${D.time(a.start)} Uhr, ${a.label}${p ? ' bei ' + p.name : ''}`),
-    open ? stampLine(a, 'sheet') : null,
+    open && reached ? stampLine(a, 'sheet') : null,
     a.status === 'booked' && a.date === D.today() ? act('Aufrufen', () => call(a), 'btn--ink') : null,
-    open ? act('War da, Besuch bestätigen', () => confirmVisit(a), a.status === 'active' ? 'btn--ink' : 'btn--fog') : null,
-    open ? act('Nicht erschienen', () => noShow(a)) : null,
-    a.status === 'active' ? act('Zurück in die Warteliste', () => store.setStatus(a.id, 'booked')) : null,
-    a.status === 'booked' ? act('Termin absagen', () => { store.setStatus(a.id, 'cancelled'); toast('Termin abgesagt.'); }) : null,
-    !open ? act('Wieder öffnen', () => { store.setStatus(a.id, 'booked'); toast('Termin steht wieder in der Warteliste.'); }, 'btn--ink') : null),
+    open && reached ? act('War da, Besuch bestätigen', () => confirmVisit(a), a.status === 'active' ? 'btn--ink' : 'btn--fog') : null,
+    open && reached ? act('Nicht erschienen', () => noShow(a)) : null,
+    a.status === 'active' ? act('Zurück in die Warteliste', () => backToQueue(a)) : null,
+    a.status === 'booked' ? act('Termin absagen', () => cancel(a)) : null,
+    !open ? act('Wieder öffnen', () => backToQueue(a), 'btn--ink') : null,
+    !reached && open ? h('p', { class: 'muted' }, 'Ob der Gast da war, bestätigst du am Tag des Termins.') : null),
   { label: 'Termin von ' + a.name });
 }
 
 function closedRow(a) {
   const p = store.staffById(a.staffId);
   const state = a.status === 'done' ? ['war da', 'tag--good'] : ['nicht da', 'tag--bad'];
-  return h('div', { class: 'row appt is-closed' },
+  return h('div', { class: 'row appt is-closed', style: { viewTransitionName: 'a-' + a.id } },
     h('button', { class: 'appt__main', type: 'button', onclick: () => actionSheet(a), 'aria-label': `${D.time(a.start)} Uhr, ${a.name}, ${a.label}. Möglichkeiten öffnen` },
       h('strong', { class: 'appt__time num' }, D.time(a.start)),
       h('span', { class: 'appt__bar', style: { '--c': p?.color || 'var(--line)' } }),
@@ -227,8 +243,11 @@ export function render(root, ctx) {
   const active = all.filter(a => a.status === 'active');
   const waiting = all.filter(a => a.status === 'booked');
   const closed = all.filter(a => a.status === 'done' || a.status === 'noshow');
-  const recent = closed.slice().reverse(); // neueste zuerst
-  const next = nextUp(all);
+  // zuletzt erledigt zuerst, damit ein gerade bestätigter Gast oben landet
+  const recent = closed.slice().sort((x, y) => (y.changed || 0) - (x.changed || 0) || y.start - x.start);
+  const next = nextUp(all, now);
+  const busy = new Set(active.map(a => a.staffId));
+  const nextStaff = next && store.staffById(next.staffId);
   const team = s.staff.map(p => ({ p, plan: store.dayPlan(p.id, t) }));
   const inHouse = team.filter(x => x.plan && !x.plan.sick && x.plan.r.length).length;
   const sick = team.filter(x => x.plan?.sick).length;
@@ -238,6 +257,7 @@ export function render(root, ctx) {
   const calStaff = store.staffById(ui.cal);
   const shown = ui.showAll ? waiting : waiting.slice(0, QUEUE_SHORT);
   const clockText = h('strong', { class: 'num' }, D.time(now));
+  const smooth = { smooth: true };
 
   put(root,
     pageHead('Echtbetrieb', D.longDate(t),
@@ -250,29 +270,31 @@ export function render(root, ctx) {
 
     h('div', { class: 'live' },
       h('div', { class: 'live__col' },
-        h('section', { class: 'card' },
+        h('section', { class: 'card', style: { viewTransitionName: 'sec-queue' } },
           h('div', { class: 'card__head' },
             h('h2', { class: 'h2' }, 'Als Nächstes dran'),
             h('p', { class: 'muted' }, waiting.length ? `${waiting.length} warten. Die Farbe zeigt, wie bald. Antippen für mehr.` : (all.length ? 'Heute wartet niemand mehr.' : 'Für heute ist nichts gebucht.'))),
           next ? h('button', { class: 'btn btn--ink btn--wide queue__next', type: 'button', onclick: () => call(next) },
-            icon('bell', 20), h('span', null, 'Nächsten aufrufen: ', h('strong', null, `${D.time(next.start)} ${next.name}`))) : null,
-          waiting.length ? h('div', { class: 'queue' }, shown.map(a => queueChip(a, now))) : null,
-          waiting.length > QUEUE_SHORT ? h('button', { class: 'btn btn--small btn--fog', type: 'button', onclick: () => { ui.showAll = !ui.showAll; ctx.rerender(); } },
+            h('span', { class: 'queue__bell' }, icon('bell', 20)),
+            h('span', { class: 'queue__text' }, h('strong', null, 'Nächsten aufrufen'),
+              h('span', null, `${D.time(next.start)} Uhr, ${next.name}${nextStaff ? ' bei ' + firstName(nextStaff) : ''}${busy.has(next.staffId) ? ', noch beschäftigt' : ''}`))) : null,
+          waiting.length ? h('div', { class: 'queue' }, shown.map(a => queueChip(a, now, busy))) : null,
+          waiting.length > QUEUE_SHORT ? h('button', { class: 'btn btn--small btn--fog', type: 'button', onclick: () => { ui.showAll = !ui.showAll; ctx.rerender(smooth); } },
             ui.showAll ? 'Weniger zeigen' : `Alle ${waiting.length} zeigen`) : null)),
 
       h('div', { class: 'live__col' },
-        h('section', { class: 'card wash nowpanel' },
+        h('section', { class: 'card wash nowpanel', style: { viewTransitionName: 'sec-now' } },
           h('div', { class: 'card__head' }, h('h2', { class: 'h2' }, 'Gerade aktiv'),
             h('p', { class: 'nowpanel__sub' }, active.length ? (active.length === 1 ? 'Ein Gast wird gerade bedient.' : `${active.length} Gäste werden gerade bedient.`) : 'Gerade wird niemand bedient.')),
           active.map(a => activeCard(a, now))),
 
-        h('section', { class: 'card' },
+        h('section', { class: 'card', style: { viewTransitionName: 'sec-team' } },
           h('div', { class: 'card__head' },
             h('h2', { class: 'h2' }, `${inHouse} von ${s.staff.length} im Haus`),
             h('p', { class: 'muted' }, (sick ? `${sick} krank gemeldet. ` : '') + 'Tipp auf deinen Namen, um deinen Tag zu sehen.')),
           h('div', { class: 'presence' }, team.map(({ p, plan }) => {
             const here = plan && !plan.sick && plan.r.length;
-            const mine = waiting.filter(a => a.staffId === p.id).length;
+            const guest = active.find(a => a.staffId === p.id);
             return h('button', {
               class: 'presence__item' + (here ? '' : ' is-off'), type: 'button', 'aria-pressed': String(ui.cal === p.id),
               onclick: () => {
@@ -282,15 +304,15 @@ export function render(root, ctx) {
               },
             }, avatar(p, 44), h('strong', null, firstName(p)),
               h('span', { class: plan?.sick ? 'tag tag--bad' : 'muted num' }, plan?.sick ? 'krank' : here ? plan.r.map(D.span).join(', ') : 'frei'),
-              here ? h('span', { class: 'muted' }, mine ? `${mine} warten` : 'niemand wartet') : null);
+              here ? h('span', { class: 'presence__state' + (guest ? ' is-busy' : '') }, guest ? `bedient ${guest.name.split(' ')[0]}` : 'gerade frei') : null);
           }))),
 
         calStaff ? staffCalendar(ctx, calStaff, now) : null,
 
-        closed.length ? h('section', { class: 'card' },
+        closed.length ? h('section', { class: 'card', style: { viewTransitionName: 'sec-done' } },
           h('div', { class: 'card__head' }, h('h2', { class: 'h2' }, 'Erledigt'), h('p', { class: 'muted' }, `${closed.filter(a => a.status === 'done').length} waren da, ${closed.filter(a => a.status === 'noshow').length} nicht erschienen`)),
           h('div', { class: 'rows' }, (ui.allClosed ? recent : recent.slice(0, CLOSED_SHORT)).map(closedRow)),
-          closed.length > CLOSED_SHORT ? h('button', { class: 'btn btn--small btn--fog', type: 'button', onclick: () => { ui.allClosed = !ui.allClosed; ctx.rerender(); } },
+          closed.length > CLOSED_SHORT ? h('button', { class: 'btn btn--small btn--fog', type: 'button', onclick: () => { ui.allClosed = !ui.allClosed; ctx.rerender(smooth); } },
             ui.allClosed ? 'Weniger zeigen' : `Alle ${closed.length} zeigen`) : null) : null)));
 
   // Frisch geöffneten Kalender in den Blick holen
@@ -300,11 +322,12 @@ export function render(root, ctx) {
     requestAnimationFrame(() => cal.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' }));
   }
 
-  // Mit echter Uhr laufen die Zeiten mit: jede Minute neu zeichnen, solange kein Dialog offen ist
+  // Die Uhr läuft mit: jede Minute weich neu zeichnen, damit Restzeiten und Farben stimmen.
+  // Ist ein Dialog offen, nur die Uhrzeit nachziehen, um nichts unter den Fingern zu verschieben.
   const timer = setInterval(() => {
-    if (store.isDemoTime() || store.now() === now) return;
+    if (store.now() === now) return;
     if (document.querySelector('.sheet')) clockText.textContent = D.time(store.now());
-    else ctx.rerender();
-  }, 15000);
+    else ctx.rerender(smooth);
+  }, 10000);
   return () => clearInterval(timer);
 }

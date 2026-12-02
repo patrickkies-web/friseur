@@ -62,7 +62,7 @@ function dayCell(ctx, staff, d, inMonth) {
 }
 
 function onDay(ctx, staff, d) {
-  if (ui.armed) {
+  if (ui.armed && store.get().shifts.some(x => x.id === ui.armed)) {
     ui.flash = d;
     store.toggleShift(staff.id, d, ui.armed);
     return;
@@ -71,7 +71,7 @@ function onDay(ctx, staff, d) {
   if (!WIDE.matches) {
     openSheet(dayEditor(ctx, staff, d, true), { label: 'Arbeitszeit am ' + D.longDate(d), onClose: () => { ui.date = null; ctx.rerender(); } });
   }
-  ctx.rerender();
+  ctx.rerender({ smooth: true });
 }
 
 // Nur den einen Tag und die Monatssumme erneuern, damit das Raster beim Malen stehen bleibt
@@ -214,7 +214,6 @@ function staffSheet(ctx, person) {
       class: 'swatch', type: 'button', role: 'radio', 'aria-checked': String(c === color), 'aria-label': `Farbe ${i + 1}`, style: { '--c': c },
       onclick: e => { color = c; swatches.querySelectorAll('.swatch').forEach(b => b.setAttribute('aria-checked', String(b === e.currentTarget))); },
     })));
-  let sure = false;
   const openAppts = person ? s.appts.filter(a => a.staffId === person.id && a.status === 'booked' && a.date >= D.today()).length : 0;
   openSheet(h('form', { class: 'form', onsubmit: e => {
     e.preventDefault();
@@ -222,7 +221,7 @@ function staffSheet(ctx, person) {
     if (!n) return;
     ui.staffId = store.saveStaff({ id: person?.id, name: n, role: role.value.trim(), color });
     closeSheet();
-    ctx.rerender();
+    ctx.rerender({ smooth: true });
     toast(person ? 'Gespeichert.' : `${n} ist im Team. Jetzt Tage und Zeiten eintragen.`);
   } },
     sheetHead(person ? `${person.name} bearbeiten` : 'Person hinzufügen', 'Kunden sehen beim Buchen nur den Vornamen.'),
@@ -230,11 +229,11 @@ function staffSheet(ctx, person) {
     field('Rolle', role),
     h('div', { class: 'field' }, h('span', { class: 'field__label' }, 'Farbe im Plan'), swatches),
     h('button', { class: 'btn btn--ink btn--wide', type: 'submit' }, person ? 'Speichern' : 'Person anlegen'),
-    person ? h('button', { class: 'btn btn--wide btn--danger', type: 'button', onclick: e => {
-      if (!sure) { sure = true; e.currentTarget.textContent = `Wirklich entfernen? Der Dienstplan geht verloren${openAppts ? ` und ${plural(openAppts, 'offener Termin bleibt', 'offene Termine bleiben')} ohne Person` : ''}.`; return; }
+    person ? h('button', { class: 'btn btn--wide btn--danger', type: 'button', onclick: () => {
+      const snap = store.snapshot();
       store.removeStaff(person.id);
       closeSheet();
-      toast(`${person.name} wurde entfernt.`);
+      toast(`${person.name} ist nicht mehr im Team${openAppts ? `, ${plural(openAppts, 'offener Termin hat', 'offene Termine haben')} jetzt keine Person` : ''}.`, { undo: () => store.restore(snap) });
     } }, 'Aus dem Team entfernen') : null), { label: 'Person' });
 }
 
@@ -267,19 +266,17 @@ export function render(root, ctx) {
   const t = D.today();
   const wide = WIDE.matches;
   if (ui.y == null) { const d = D.parse(t); ui.y = d.getFullYear(); ui.m = d.getMonth(); }
-  if (!store.staffById(ui.staffId)) ui.staffId = s.staff[0]?.id || null;
-  if (!s.shifts.some(x => x.id === ui.armed)) ui.armed = null;
+  // Auswahl nicht überschreiben, wenn die Person oder Schicht fehlt: Nach „Rückgängig" ist sie wieder da und wieder ausgewählt.
+  const staff = store.staffById(ui.staffId) || s.staff[0] || null;
   if (wide && !ui.date) ui.date = t;
   if (!wide && !document.querySelector('.sheet')) ui.date = null;
-  const staff = store.staffById(ui.staffId);
   const armed = s.shifts.find(x => x.id === ui.armed);
-  const set = patch => { Object.assign(ui, patch); ctx.rerender(); };
-  let sure = false;
+  const set = patch => { Object.assign(ui, patch); ctx.rerender({ smooth: true }); };
 
   put(root, pageHead('Zentrale', 'Wer arbeitet wann. Kunden können nur buchen, wenn hier jemand eingetragen ist.'));
 
   const team = h('div', { class: 'team' },
-    s.staff.map(p => h('button', { class: 'staffchip', type: 'button', 'aria-pressed': String(p.id === ui.staffId), onclick: () => set({ staffId: p.id }) },
+    s.staff.map(p => h('button', { class: 'staffchip', type: 'button', 'aria-pressed': String(p.id === staff?.id), onclick: () => set({ staffId: p.id }) },
       avatar(p, 48), h('span', { class: 'staffchip__text' }, h('strong', null, p.name), h('span', { class: 'muted' }, p.role)))),
     h('button', { class: 'staffchip staffchip--add', type: 'button', onclick: () => staffSheet(ctx, null) },
       h('span', { class: 'avatar avatar--add', style: { width: '48px', height: '48px' } }, icon('plus', 22)), h('span', { class: 'staffchip__text' }, h('strong', null, 'Neu'))));
@@ -300,7 +297,11 @@ export function render(root, ctx) {
       h('i', { class: 'armed__dot' }),
       h('p', null, `„${armed.name}" ist aktiv. Tipp die Tage an, an denen ${staff.name} sie übernimmt. Nochmal tippen nimmt sie wieder weg.`),
       h('div', { class: 'armed__actions' },
-        h('button', { class: 'link', type: 'button', onclick: () => { store.removeShift(armed.id); toast('Schicht gelöscht. Bereits eingetragene Tage bleiben.'); } }, 'Schicht löschen'),
+        h('button', { class: 'link', type: 'button', onclick: () => {
+          const snap = store.snapshot();
+          store.removeShift(armed.id);
+          toast('Schicht gelöscht. Bereits eingetragene Tage bleiben.', { undo: () => store.restore(snap) });
+        } }, 'Schicht löschen'),
         h('button', { class: 'btn btn--small btn--ink', type: 'button', onclick: () => set({ armed: null }) }, 'Fertig'))) : null);
 
   const cal = h('section', { class: 'card' + (armed ? ' is-armed' : '') },
@@ -318,10 +319,10 @@ export function render(root, ctx) {
     team,
     h('div', { class: 'zen__main' }, shifts, cal),
     wide ? h('aside', { class: 'card zen__side' }, dayEditor(ctx, staff, ui.date, false)) : null),
-    h('button', { class: 'btn btn--fog reset', type: 'button', onclick: e => {
-      if (!sure) { sure = true; e.currentTarget.textContent = 'Wirklich alles auf die Beispieldaten zurücksetzen?'; return; }
+    h('button', { class: 'btn btn--fog reset', type: 'button', onclick: () => {
+      const snap = store.snapshot();
       store.reset();
-      toast('Die Demo ist wieder im Ausgangszustand.');
+      toast('Die Demo ist wieder im Ausgangszustand.', { undo: () => store.restore(snap) });
     } }, 'Demo zurücksetzen'));
 
   const onResize = () => { closeSheet(true); ctx.rerender(); };

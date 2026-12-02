@@ -76,7 +76,11 @@ export function render(root, ctx) {
         return h('div', { class: 'row' }, avatar(p, 40),
           h('span', { class: 'row__main' }, h('strong', null, `${D.relDay(a.date)}, ${D.time(a.start)} Uhr`), h('span', { class: 'muted' }, `${a.label}${p ? ' bei ' + p.name : ''}`)),
           h('span', { class: 'row__end' }, h('strong', { class: 'num' }, a.free ? 'gratis' : eur(a.price)),
-            h('button', { class: 'link', type: 'button', onclick: () => { store.setStatus(a.id, 'cancelled'); toast('Termin abgesagt.'); } }, 'Absagen')));
+            h('button', { class: 'link', type: 'button', onclick: () => {
+              const snap = store.snapshot();
+              store.setStatus(a.id, 'cancelled');
+              toast('Termin abgesagt.', { undo: () => store.restore(snap) });
+            } }, 'Absagen')));
       })) : h('p', { class: 'empty' }, 'Du hast gerade keinen Termin. ', h('a', { href: '#termin' }, 'Jetzt einen aussuchen')),
       r.visits.length ? h('p', { class: 'muted' }, `${plural(r.visits.length, 'bestätigter Besuch', 'bestätigte Besuche')} bisher${r.typical ? `, ${D.everyLabel(r.typical)}` : ''}.`) : null),
 
