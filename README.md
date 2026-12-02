@@ -7,7 +7,7 @@ Gerüst für eine App, die man einmal baut und dann an viele Salons gibt: Kunden
 **Kundenseite**
 
 - **Start**: Beispielsalon mit den nächsten freien Terminen, Team mit Arbeitstagen, Öffnungszeiten.
-- **Termin**: Buchung in fünf Schritten, immer nur einer sichtbar: Leistung, Person (beim Vornamen oder „egal, wer frei ist"), Tag, Uhrzeit, Bestätigen. Der schnellste Termin geht mit einem Tipp.
+- **Termin**: Buchung in fünf Schritten, immer nur einer sichtbar: Leistung, Person (beim Vornamen oder „egal, wer frei ist"), Tag, Uhrzeit, Bestätigen. Der schnellste Termin geht mit einem Tipp. Bei „egal" bekommt jede Uhrzeit die Person, die an dem Tag bisher am wenigsten Termine hat, so verteilen sich die Buchungen gleichmäßig.
 - **Preise**: Preisliste aus den Kategorien des Salons.
 - **Karte**: Konto anlegen (Name, Handy oder E-Mail, nichts wird geprüft) und Stempelkarte. Zehn bestätigte Besuche ergeben einen Gutschein.
 

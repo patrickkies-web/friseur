@@ -164,7 +164,8 @@ function stepTime(slots, go) {
         h('div', { class: 'pills' }, part.map(x => h('button', {
           class: 'pill', type: 'button', 'aria-pressed': String(x.start === st.start), onclick: () => go(5, { start: x.start }),
         }, h('strong', { class: 'num' }, D.time(x.start)), st.staffId ? null : h('span', { class: 'pill__sub' }, firstName(store.staffById(x.staffId))))))) : null;
-    }) : h('p', { class: 'empty' }, 'An diesem Tag ist nichts mehr frei. Geh einen Schritt zurück und wähl einen anderen Tag.'));
+    }) : h('p', { class: 'empty' }, 'An diesem Tag ist nichts mehr frei. Geh einen Schritt zurück und wähl einen anderen Tag.'),
+    slots.length && !st.staffId ? h('p', { class: 'muted' }, 'Unter jeder Uhrzeit steht, wer dich dann bedient. Wir verteilen die Termine gleichmäßig im Team.') : null);
 }
 
 /* ---------- Schritt 5: Bestätigen ---------- */

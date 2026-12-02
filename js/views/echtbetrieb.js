@@ -8,9 +8,10 @@ import { h, put, icon, avatar, pageHead, toast, openSheet, swapSheet, closeSheet
 
 // open: aufgeklappter Chip. cal: Person, deren Kalender offen ist. calDir/calNew: nur für die Bewegung beim Wechsel.
 // stamp[terminId] === false: ohne Stempel bestätigen.
-const ui = { open: null, showAll: false, cal: null, calDate: null, calDir: 0, calNew: false, stamp: {} };
+const ui = { open: null, showAll: false, allClosed: false, cal: null, calDate: null, calDir: 0, calNew: false, stamp: {} };
 
 const QUEUE_SHORT = 6;   // so viele Chips ohne „Alle zeigen"
+const CLOSED_SHORT = 5;  // so viele erledigte Termine ohne „Alle zeigen"
 const PX_PER_MIN = 1.4;  // Höhe der Zeitleiste
 const firstName = p => p.name.split(' ')[0];
 
@@ -85,9 +86,11 @@ function queueChip(a, now) {
   const p = store.staffById(a.staffId);
   const u = urgency(a.start - now);
   const open = ui.open === a.id;
+  const sick = !!store.dayPlan(a.staffId, a.date)?.sick;
   const more = h('div', { class: 'q__more', inert: !open },
     h('div', { class: 'q__inner' }, h('div', { class: 'q__pad' },
       h('p', { class: 'q__detail' }, `${a.label}, ${a.dur} Min.${p ? ', bei ' + p.name : ''}`),
+      sick ? h('p', { class: 'q__warn' }, `${firstName(p)} ist heute krank gemeldet. Sag dem Gast Bescheid oder sag den Termin über „Mehr" ab.`) : null,
       h('div', { class: 'q__actions' },
         h('button', { class: 'btn btn--small btn--ink', type: 'button', onclick: () => call(a) }, icon('bell', 16), 'Aufrufen'),
         h('button', { class: 'btn btn--small btn--line', type: 'button', onclick: () => noShow(a) }, 'Nicht erschienen'),
@@ -105,7 +108,7 @@ function queueChip(a, now) {
   } },
     h('span', { class: 'q__when num' }, u.text),
     h('span', { class: 'q__who' }, h('strong', { class: 'q__name' }, a.name), h('span', { class: 'q__time num' }, `${D.time(a.start)} Uhr`)),
-    h('span', { class: 'q__staff' }, avatar(p, 26), p ? firstName(p) : 'offen'));
+    h('span', { class: 'q__staff' }, avatar(p, 26), h('span', null, p ? firstName(p) : 'offen', sick ? h('small', null, 'krank') : null)));
   const el = h('div', { class: `q q--${u.level}` + (open ? ' is-open' : ''), 'data-id': a.id }, head, more);
   return el;
 }
@@ -224,6 +227,7 @@ export function render(root, ctx) {
   const active = all.filter(a => a.status === 'active');
   const waiting = all.filter(a => a.status === 'booked');
   const closed = all.filter(a => a.status === 'done' || a.status === 'noshow');
+  const recent = closed.slice().reverse(); // neueste zuerst
   const next = nextUp(all);
   const team = s.staff.map(p => ({ p, plan: store.dayPlan(p.id, t) }));
   const inHouse = team.filter(x => x.plan && !x.plan.sick && x.plan.r.length).length;
@@ -285,7 +289,9 @@ export function render(root, ctx) {
 
         closed.length ? h('section', { class: 'card' },
           h('div', { class: 'card__head' }, h('h2', { class: 'h2' }, 'Erledigt'), h('p', { class: 'muted' }, `${closed.filter(a => a.status === 'done').length} waren da, ${closed.filter(a => a.status === 'noshow').length} nicht erschienen`)),
-          h('div', { class: 'rows' }, closed.map(closedRow))) : null)));
+          h('div', { class: 'rows' }, (ui.allClosed ? recent : recent.slice(0, CLOSED_SHORT)).map(closedRow)),
+          closed.length > CLOSED_SHORT ? h('button', { class: 'btn btn--small btn--fog', type: 'button', onclick: () => { ui.allClosed = !ui.allClosed; ctx.rerender(); } },
+            ui.allClosed ? 'Weniger zeigen' : `Alle ${closed.length} zeigen`) : null) : null)));
 
   // Frisch geöffneten Kalender in den Blick holen
   const cal = document.getElementById('daycal');

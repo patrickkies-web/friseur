@@ -81,27 +81,32 @@ export function apptsOn(date) {
 }
 
 // Freie Startzeiten eines Tages. staffId leer heißt: egal, wer frei ist.
+// Bei „egal" bekommt jede Uhrzeit die Person, die an dem Tag bisher am wenigsten Termine hat
+// (bei Gleichstand: weniger gebuchte Minuten, dann die Reihenfolge im Team). So verteilen sich
+// die Buchungen von selbst gleichmäßig, und jede neue Buchung verschiebt die Verteilung für die nächste.
 export function freeSlots(date, dur, staffId) {
   const t = D.today();
   if (date < t) return [];
   const step = CONFIG.slotStep;
   const earliest = date === t ? now() + 15 : 0;
-  const out = new Map();
+  const best = new Map(); // Startzeit -> { staffId, load }
   const dayAppts = byDate(date).filter(a => OCCUPIED.has(a.status));
   for (const s of state.staff) {
     if (staffId && s.id !== staffId) continue;
     const p = dayPlan(s.id, date);
     if (!p || p.sick) continue;
     const busy = dayAppts.filter(a => a.staffId === s.id);
+    const load = busy.length * 100000 + busy.reduce((n, a) => n + a.dur, 0);
     for (const [rs, re] of p.r) {
       for (let st = Math.ceil(rs / step) * step; st + dur <= re; st += step) {
-        if (st < earliest || out.has(st)) continue;
+        if (st < earliest) continue;
         if (busy.some(a => st < a.start + a.dur && st + dur > a.start)) continue;
-        out.set(st, s.id);
+        const cur = best.get(st);
+        if (!cur || load < cur.load) best.set(st, { staffId: s.id, load });
       }
     }
   }
-  return [...out.entries()].sort((a, b) => a[0] - b[0]).map(([start, sid]) => ({ date, start, staffId: sid }));
+  return [...best.entries()].sort((a, b) => a[0] - b[0]).map(([start, x]) => ({ date, start, staffId: x.staffId }));
 }
 
 // Die nächsten freien Termine ab heute
