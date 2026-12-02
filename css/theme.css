@@ -1,0 +1,49 @@
+/* Farben, Schrift und Rundungen eines Salons.
+   Für einen neuen Salon reicht es, diese Datei und js/config.js anzupassen.
+   Idee: ruhige helle Fläche, weiße Karten, Schwarz für alles, was man antippt,
+   und pro Ansicht genau ein weicher Verlauf aus Himmelblau, Salbei und Sand. */
+
+:root {
+  color-scheme: light;
+
+  /* Flächen */
+  --mist: #ECEEEA;   /* Seitenhintergrund */
+  --paper: #FFFFFF;  /* Karten */
+  --fog: #F3F4F1;    /* ruhige Fläche auf Karten */
+
+  /* Schrift und Linien */
+  --ink: #131514;
+  --ink-2: #4D5350;
+  --ink-3: #626865;
+  --line: #DFE2DD;
+
+  /* Verlauf */
+  --sky: #B4CFEE;
+  --sage: #C3DEC9;
+  --sand: #F1E7C7;
+  --wash: radial-gradient(90% 120% at 0% 0%, #D6E5F7 0%, rgba(214, 229, 247, 0) 60%),
+          linear-gradient(150deg, var(--sky) 0%, var(--sage) 58%, var(--sand) 100%);
+
+  /* Zustände: erledigt, Hinweis, Problem */
+  --good: #0B6B35;
+  --good-bg: #DDF1E3;
+  --warn: #7A4F00;
+  --warn-bg: #F8ECC9;
+  --bad: #B02A25;
+  --bad-bg: #F9E0DD;
+
+  /* Rundungen nach Rang: Bühne, Karte, Kachel, Feld */
+  --r-xl: 32px;
+  --r-lg: 24px;
+  --r-md: 16px;
+  --r-sm: 10px;
+  --r-pill: 999px;
+
+  --font: "Urbanist", "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+
+  /* Bewegung: schnell anlaufen, weich ausklingen */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  --shadow-float: 0 12px 32px rgba(19, 21, 20, 0.2);
+}

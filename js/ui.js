@@ -1,0 +1,186 @@
+// Kleine Bausteine für die Oberfläche: Elemente bauen, Symbole, Dialoge, Hinweise, Kalender.
+
+import * as D from './dates.js';
+
+// h('button', { class: 'btn', onclick: fn }, 'Text') baut ein Element.
+// Texte landen immer als Textknoten im Dokument, nie als HTML.
+export function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'style') {
+      for (const [sk, sv] of Object.entries(v)) sk.startsWith('--') ? el.style.setProperty(sk, sv) : (el.style[sk] = sv);
+    } else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+    else if (typeof v === 'boolean' || k === 'value') el[k] = v;
+    else el.setAttribute(k, v);
+  }
+  add(el, kids);
+  return el;
+}
+
+function add(el, kids) {
+  for (const k of kids.flat(Infinity)) {
+    if (k == null || k === false) continue;
+    el.append(k.nodeType ? k : document.createTextNode(String(k)));
+  }
+}
+
+// Wie append, überspringt aber leere Einträge (null, false). Ansichten hängen damit ihre Abschnitte ein.
+export function put(el, ...kids) {
+  add(el, kids);
+  return el;
+}
+
+const ICONS = {
+  home: '<path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z"/>',
+  calendar: '<rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M8 3.5v4M16 3.5v4M4 10.5h16"/>',
+  list: '<path d="M4 7h10M4 12h10M4 17h10M18 7h2M18 12h2M18 17h2"/>',
+  card: '<rect x="3.5" y="6" width="17" height="12" rx="3"/><circle cx="8" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="16" cy="12" r="1.3"/>',
+  live: '<circle cx="12" cy="12" r="2.6"/><path d="M7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10"/>',
+  grid: '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
+  users: '<circle cx="9" cy="8.5" r="3.2"/><path d="M3 19.5c.7-3.2 3-5 6-5s5.3 1.8 6 5"/><path d="M15.5 5.6a3.2 3.2 0 0 1 0 5.8M18 14.9c1.6.8 2.6 2.3 3 4.6"/>',
+  chart: '<path d="M5 20V11M12 20V4M19 20v-6"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  left: '<path d="m14.5 6-6 6 6 6"/>',
+  right: '<path d="m9.5 6 6 6-6 6"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  scissors: '<circle cx="6.5" cy="7" r="2.5"/><circle cx="6.5" cy="17" r="2.5"/><path d="M8.6 8.4 20 17M8.6 15.6 20 7"/>',
+  comb: '<path d="M4 7.5h16v3.5H4zM6.5 11v6M9.5 11v6M12.5 11v6M15.5 11v6M18.5 11v4"/>',
+  clock: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',
+  bolt: '<path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/>',
+  pencil: '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>',
+  trash: '<path d="M5 7h14M10 7V4.5h4V7M7 7l.8 12a1 1 0 0 0 1 1h6.4a1 1 0 0 0 1-1L17 7"/>',
+  undo: '<path d="M5 9h9a5 5 0 0 1 0 10H9M5 9l4-4M5 9l4 4"/>',
+  gift: '<rect x="4" y="10" width="16" height="10" rx="2"/><path d="M12 10v10M4 14h16M12 10C9 10 7.5 8.800 7.500 7.300 7.500 5.300 11 5 12 10zM12 10c3 0 4.500-1.200 4.500-2.700C16.500 5.300 13 5 12 10z"/>',
+  bell: '<path d="M6 16.500V11a6 6 0 1 1 12 0v5.500l1.500 1.500h-15zM10 20.500a2 2 0 0 0 4 0"/>',
+  search: '<circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/>',
+};
+
+export function icon(name, size = 22) {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const attrs = { viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.9, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' };
+  for (const [k, v] of Object.entries(attrs)) s.setAttribute(k, v);
+  s.innerHTML = ICONS[name] || '';
+  return s;
+}
+
+// Schwarze oder weiße Schrift, je nachdem, was auf der Farbe besser lesbar ist
+export function textOn(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const lin = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  const L = 0.2126 * lin(n >> 16 & 255) + 0.7152 * lin(n >> 8 & 255) + 0.0722 * lin(n & 255);
+  return L > 0.22 ? '#131514' : '#ffffff';
+}
+
+export const initials = name => name.trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || '?';
+
+// Runde Fläche mit Initialen. Mit Person in deren Farbe, sonst neutral.
+export function avatar(person, size = 40) {
+  const color = person?.color;
+  return h('span', {
+    class: 'avatar' + (color ? '' : ' avatar--plain'),
+    style: { width: size + 'px', height: size + 'px', fontSize: Math.round(size * 0.38) + 'px', ...(color ? { background: color, color: textOn(color) } : {}) },
+    'aria-hidden': 'true',
+  }, person ? initials(person.name) : '?');
+}
+
+export const eur = n => n === 0 ? 'gratis' : `${Number.isInteger(n) ? n : n.toFixed(2).replace('.', ',')} €`;
+
+export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+/* ---------- Auswahl mit zwei bis vier Möglichkeiten ---------- */
+
+export function seg(options, value, onChange, label) {
+  return h('div', { class: 'seg', role: 'group', 'aria-label': label },
+    options.map(o => h('button', {
+      class: 'seg__btn', type: 'button', 'aria-pressed': String(o.value === value), onclick: () => onChange(o.value),
+    }, o.label)));
+}
+
+/* ---------- Dialog: auf dem Handy von unten, am großen Bildschirm in der Mitte ---------- */
+
+let sheet = null;
+
+export function openSheet(content, { label = 'Dialog', onClose } = {}) {
+  closeSheet(true);
+  const panel = h('div', { class: 'sheet__panel', role: 'dialog', 'aria-modal': 'true', 'aria-label': label, tabindex: '-1' },
+    h('div', { class: 'sheet__grab', 'aria-hidden': 'true' }),
+    h('div', { class: 'sheet__body' }, content));
+  const el = h('div', { class: 'sheet' }, h('div', { class: 'sheet__back', onclick: () => closeSheet() }), panel);
+  const onKey = e => { if (e.key === 'Escape') closeSheet(); };
+  document.addEventListener('keydown', onKey);
+  sheet = { el, panel, onKey, onClose, prev: document.activeElement };
+  document.getElementById('sheet-root').append(el);
+  document.documentElement.classList.add('has-sheet');
+  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('is-open')));
+  panel.focus({ preventScroll: true });
+}
+
+// Inhalt des offenen Dialogs austauschen, ohne ihn zu schließen
+export function swapSheet(content) {
+  if (!sheet) return openSheet(content);
+  sheet.panel.querySelector('.sheet__body').replaceChildren(content);
+  sheet.panel.scrollTop = 0;
+}
+
+export function closeSheet(instant) {
+  const s = sheet;
+  if (!s) return;
+  sheet = null;
+  document.removeEventListener('keydown', s.onKey);
+  document.documentElement.classList.remove('has-sheet');
+  if (instant) s.el.remove();
+  else {
+    s.el.classList.add('is-closing');
+    s.el.classList.remove('is-open');
+    setTimeout(() => s.el.remove(), 240);
+  }
+  if (s.prev?.focus && document.contains(s.prev)) s.prev.focus({ preventScroll: true });
+  s.onClose?.();
+}
+
+export const sheetHead = (title, sub) => h('div', { class: 'sheet__head' },
+  h('div', null, h('h2', { class: 'h2' }, title), sub && h('p', { class: 'muted' }, sub)),
+  h('button', { class: 'iconbtn iconbtn--fog', type: 'button', 'aria-label': 'Schließen', onclick: () => closeSheet() }, icon('x', 20)));
+
+/* ---------- Kurzer Hinweis am unteren Rand ---------- */
+
+let toastTimer = 0;
+
+export function toast(msg) {
+  const t = h('div', { class: 'toast', role: 'status' }, msg);
+  document.getElementById('toast-root').replaceChildren(t);
+  requestAnimationFrame(() => requestAnimationFrame(() => t.classList.add('is-in')));
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.classList.remove('is-in'); setTimeout(() => t.remove(), 220); }, 2600);
+}
+
+/* ---------- Formularfeld ---------- */
+
+let fieldId = 0;
+
+export function field(label, input, hint) {
+  const id = input.id || (input.id = 'f' + (++fieldId));
+  return h('div', { class: 'field' }, h('label', { for: id }, label), input, hint && h('p', { class: 'field__hint' }, hint));
+}
+
+/* ---------- Monatskalender ---------- */
+
+// cell(datum, imMonat) liefert das Element für einen Tag.
+export function calendar({ year, month, onNav, cell }) {
+  return h('div', { class: 'cal' },
+    h('div', { class: 'cal__head' },
+      h('div', { class: 'cal__month' }, D.monthLabel(year, month)),
+      h('div', { class: 'cal__nav' },
+        h('button', { class: 'iconbtn iconbtn--fog', type: 'button', 'aria-label': 'Voriger Monat', onclick: () => onNav(-1) }, icon('left', 20)),
+        h('button', { class: 'iconbtn iconbtn--fog', type: 'button', 'aria-label': 'Nächster Monat', onclick: () => onNav(1) }, icon('right', 20)))),
+    h('div', { class: 'cal__wd', 'aria-hidden': 'true' }, D.WD.map(w => h('span', null, w))),
+    h('div', { class: 'cal__grid' }, D.monthGrid(year, month).map(d => cell(d, D.parse(d).getMonth() === month))));
+}
+
+/* ---------- Kopf einer Ansicht ---------- */
+
+export const pageHead = (title, sub, extra) => h('header', { class: 'head' },
+  h('div', null, h('h1', { class: 'title' }, title), sub && h('p', { class: 'sub' }, sub)), extra);

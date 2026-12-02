@@ -1,1 +1,61 @@
-# friseur
+# Friseur-App
+
+Gerüst für eine App, die man einmal baut und dann an viele Salons gibt: Kunden buchen Termine und sammeln Stempel, der Salon plant sein Team und arbeitet den Tag ab. Alles läuft im Demo-Modus mit einem erfundenen Beispielsalon.
+
+## Was drin ist
+
+**Kundenseite**
+
+- **Start**: Beispielsalon mit den nächsten freien Terminen, Team mit Arbeitstagen, Öffnungszeiten.
+- **Termin**: Leistung wählen, Person beim Vornamen wählen oder „egal, wer frei ist", schnellster Termin mit einem Tipp oder Tag und Uhrzeit im Kalender.
+- **Preise**: Preisliste aus den Kategorien des Salons.
+- **Karte**: Konto anlegen (Name, Handy oder E-Mail, nichts wird geprüft) und Stempelkarte. Zehn bestätigte Besuche ergeben einen Gutschein.
+
+**Salon**
+
+- **Echtbetrieb**: Wer ist im Haus, wer ist dran, wer wartet. Aufrufen, Besuch bestätigen (gibt auf Wunsch den Stempel), nicht erschienen.
+- **Zentrale**: Team anlegen, Schichten auf Tage tippen, Arbeitszeit je Tag im Stundenraster malen (60, 30 oder 15 Minuten), krank melden.
+- **Kunden**: Alle Konten mit Besuchen, Abständen und Rhythmus. Zeigt, wer bald fällig oder überfällig ist.
+- **Angebot**: Eigene Kategorien, Leistungen, Preise und Kurzbeschreibungen. Änderungen stehen sofort auf der Kundenseite.
+- **Analyse**: Termine je Stunde, Besetzung je Tag, Auslastung, Umsatz laut Buchungen, häufigste Leistungen.
+
+Oben rechts wechselt man zwischen Kunde und Salon.
+
+## Starten
+
+Es gibt keinen Build-Schritt und keine Abhängigkeiten. Die Seite braucht nur einen einfachen Webserver, weil sie JavaScript-Module lädt:
+
+```
+python3 -m http.server 8000
+```
+
+Dann `http://localhost:8000` öffnen. Auf GitHub Pages läuft sie ohne weitere Einstellung.
+
+## Aufbau
+
+```
+index.html          Rahmen der Seite
+css/theme.css       Farben, Schrift, Rundungen eines Salons
+css/app.css         Aufbau und Bausteine
+js/config.js        Salon: Name, Öffnungszeiten, Stempelkarte, Startwerte fürs Angebot
+js/store.js         Daten, Regeln (freie Termine, Stempel, Rhythmus) und Beispieldaten
+js/dates.js         Datum und Uhrzeit
+js/ui.js            Bausteine: Elemente, Symbole, Dialog, Kalender
+js/app.js           Bereiche und Navigation
+js/views/           je Bereich eine Datei
+```
+
+Für einen neuen Salon ändert man `js/config.js` und `css/theme.css`. Den Rest teilen sich alle Salons.
+
+## Was die Demo noch nicht kann
+
+- **Daten liegen nur im Browser** (`localStorage`). Kunde und Salon sehen dieselben Daten nur auf demselben Gerät. Für den echten Betrieb braucht es einen Server; dafür sind `load()` und `save()` in `js/store.js` die Stelle zum Andocken.
+- **Keine echte Anmeldung**, es wird nichts geprüft und nichts verschickt. Der Knopf „Erinnern" im Kundenstamm zeigt nur, wo die Erinnerung später losgeht.
+- **Schrift kommt von Google Fonts.** Vor dem Echtbetrieb in Deutschland die Schrift lokal einbinden, sonst werden Besucherdaten an Google übertragen.
+- **Keine Kasse.** Eine Kasse braucht in Deutschland eine zertifizierte Sicherheitseinrichtung (TSE).
+
+## Nächste Schritte
+
+1. Server und echte Konten, damit Kunde und Salon auf verschiedenen Geräten arbeiten.
+2. Erinnerungen per E-Mail oder SMS, ausgelöst vom Rhythmus aus dem Kundenstamm, mit Einwilligung der Kunden.
+3. Mehrere Salons aus einer Installation: Konfiguration je Salon statt einer Datei.
