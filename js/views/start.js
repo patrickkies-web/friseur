@@ -12,7 +12,11 @@ export function render(root, ctx) {
   const slots = quick ? store.nextFree(quick.dur, null, 4) : [];
   const me = store.me();
   const T = CONFIG.loyalty.target;
-  const open = CONFIG.hours[D.dow(t)];
+  // Öffnungszeit laut Salon. Ist an einem Ruhetag trotzdem jemand eingeplant, gilt der Dienstplan.
+  const planned = s.staff.map(p => store.dayPlan(p.id, t)).filter(p => p && !p.sick && p.r.length).flatMap(p => p.r);
+  const open = CONFIG.hours[D.dow(t)] || (planned.length ? [Math.min(...planned.map(r => r[0])), Math.max(...planned.map(r => r[1]))] : null);
+  const now = D.nowMin();
+  const nextOpen = [1, 2, 3, 4, 5, 6, 7].map(i => (D.dow(t) + i) % 7).find(i => CONFIG.hours[i]);
   const tops = s.services.filter(x => x.top).slice(0, 4);
   const week = D.range(D.weekStart(t), 7);
 
@@ -34,9 +38,10 @@ export function render(root, ctx) {
         h('div', { class: 'dots', 'aria-hidden': 'true' }, Array.from({ length: T }, (_, i) => h('i', { class: me && i < me.stamps ? 'is-on' : '' }))),
         h('p', { class: 'muted' }, me ? `${me.stamps} von ${T} Stempeln` : `${T} Besuche, dann ist ${CONFIG.loyalty.reward} geschenkt`)),
       h('div', { class: 'card tile' },
-        h('h2', { class: 'h3' }, open ? 'Heute geöffnet' : 'Heute geschlossen'),
-        h('p', { class: 'tile__big num' }, open ? D.span(open) : 'Ruhetag'),
-        h('p', { class: 'muted' }, open ? 'Uhr' : 'Morgen wieder da'))),
+        h('h2', { class: 'h3' }, 'Heute'),
+        h('p', { class: 'tile__big' }, open ? D.span(open) : 'Ruhetag'),
+        h('p', { class: 'muted' }, !open ? (nextOpen != null ? `Wieder am ${D.WD_LONG[nextOpen]}` : 'Zurzeit geschlossen')
+          : now < open[0] ? `Öffnet um ${D.time(open[0])} Uhr` : now < open[1] ? 'Jetzt geöffnet' : 'Für heute geschlossen'))),
 
     h('section', { class: 'card' },
       h('div', { class: 'card__head' }, h('h2', { class: 'h2' }, 'Wer wann da ist'), h('p', { class: 'muted' }, 'Diese Woche. Tipp auf eine Person, um bei ihr zu buchen.')),

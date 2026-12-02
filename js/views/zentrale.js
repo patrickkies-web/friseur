@@ -204,7 +204,7 @@ function dayEditor(ctx, staff, date, inSheet) {
 
 /* ---------- Dialoge ---------- */
 
-function staffSheet(person) {
+function staffSheet(ctx, person) {
   const s = store.get();
   const name = h('input', { type: 'text', id: 'st-name', value: person?.name || '', placeholder: 'Vorname', required: true, autocomplete: 'off' });
   const role = h('input', { type: 'text', id: 'st-role', value: person?.role || '', placeholder: 'z. B. Friseurin', autocomplete: 'off' });
@@ -215,12 +215,14 @@ function staffSheet(person) {
       onclick: e => { color = c; swatches.querySelectorAll('.swatch').forEach(b => b.setAttribute('aria-checked', String(b === e.currentTarget))); },
     })));
   let sure = false;
+  const openAppts = person ? s.appts.filter(a => a.staffId === person.id && a.status === 'booked' && a.date >= D.today()).length : 0;
   openSheet(h('form', { class: 'form', onsubmit: e => {
     e.preventDefault();
     const n = name.value.trim();
     if (!n) return;
     ui.staffId = store.saveStaff({ id: person?.id, name: n, role: role.value.trim(), color });
     closeSheet();
+    ctx.rerender();
     toast(person ? 'Gespeichert.' : `${n} ist im Team. Jetzt Tage und Zeiten eintragen.`);
   } },
     sheetHead(person ? `${person.name} bearbeiten` : 'Person hinzufügen', 'Kunden sehen beim Buchen nur den Vornamen.'),
@@ -229,14 +231,14 @@ function staffSheet(person) {
     h('div', { class: 'field' }, h('span', { class: 'field__label' }, 'Farbe im Plan'), swatches),
     h('button', { class: 'btn btn--ink btn--wide', type: 'submit' }, person ? 'Speichern' : 'Person anlegen'),
     person ? h('button', { class: 'btn btn--wide btn--danger', type: 'button', onclick: e => {
-      if (!sure) { sure = true; e.currentTarget.textContent = 'Wirklich entfernen? Der Dienstplan geht verloren.'; return; }
+      if (!sure) { sure = true; e.currentTarget.textContent = `Wirklich entfernen? Der Dienstplan geht verloren${openAppts ? ` und ${plural(openAppts, 'offener Termin bleibt', 'offene Termine bleiben')} ohne Person` : ''}.`; return; }
       store.removeStaff(person.id);
       closeSheet();
       toast(`${person.name} wurde entfernt.`);
     } }, 'Aus dem Team entfernen') : null), { label: 'Person' });
 }
 
-function shiftSheet() {
+function shiftSheet(ctx) {
   const name = h('input', { type: 'text', id: 'sh-name', placeholder: 'z. B. Mittelschicht', required: true, autocomplete: 'off' });
   const from = h('input', { type: 'time', id: 'sh-from', value: '10:00', step: '900', required: true });
   const to = h('input', { type: 'time', id: 'sh-to', value: '16:00', step: '900', required: true });
@@ -248,6 +250,7 @@ function shiftSheet() {
     if (a < PS || b > PE) { err.textContent = `Der Plan reicht von ${D.time(PS)} bis ${D.time(PE)} Uhr.`; err.hidden = false; return; }
     ui.armed = store.saveShift({ name: name.value.trim() || 'Schicht', start: a, end: b });
     closeSheet();
+    ctx.rerender();
     toast('Schicht angelegt. Tipp jetzt die Tage im Kalender an.');
   } },
     sheetHead('Neue Schicht', 'Ein Zeitraum, den du danach beliebig vielen Tagen zuweist.'),
@@ -278,7 +281,7 @@ export function render(root, ctx) {
   const team = h('div', { class: 'team' },
     s.staff.map(p => h('button', { class: 'staffchip', type: 'button', 'aria-pressed': String(p.id === ui.staffId), onclick: () => set({ staffId: p.id }) },
       avatar(p, 48), h('span', { class: 'staffchip__text' }, h('strong', null, p.name), h('span', { class: 'muted' }, p.role)))),
-    h('button', { class: 'staffchip staffchip--add', type: 'button', onclick: () => staffSheet(null) },
+    h('button', { class: 'staffchip staffchip--add', type: 'button', onclick: () => staffSheet(ctx, null) },
       h('span', { class: 'avatar avatar--add', style: { width: '48px', height: '48px' } }, icon('plus', 22)), h('span', { class: 'staffchip__text' }, h('strong', null, 'Neu'))));
 
   if (!staff) {
@@ -289,7 +292,7 @@ export function render(root, ctx) {
   const shifts = h('section', { class: 'card' },
     h('div', { class: 'card__head card__head--row' },
       h('div', null, h('h2', { class: 'h2' }, 'Schichten'), h('p', { class: 'muted' }, 'Schicht antippen, dann im Kalender die Tage antippen.')),
-      h('button', { class: 'iconbtn iconbtn--fog', type: 'button', 'aria-label': 'Neue Schicht', onclick: shiftSheet }, icon('plus', 20))),
+      h('button', { class: 'iconbtn iconbtn--fog', type: 'button', 'aria-label': 'Neue Schicht', onclick: () => shiftSheet(ctx) }, icon('plus', 20))),
     h('div', { class: 'chips' }, s.shifts.map(sh => h('button', {
       class: 'chip', type: 'button', 'aria-pressed': String(sh.id === ui.armed), onclick: () => set({ armed: sh.id === ui.armed ? null : sh.id }),
     }, h('strong', null, sh.name), h('span', { class: 'num' }, `${D.time(sh.start)}–${D.time(sh.end)}`)))),
@@ -303,7 +306,7 @@ export function render(root, ctx) {
   const cal = h('section', { class: 'card' + (armed ? ' is-armed' : '') },
     h('div', { class: 'card__head card__head--row' },
       h('div', { class: 'whose' }, avatar(staff, 36), h('div', null, h('h2', { class: 'h2' }, `Plan von ${staff.name}`), h('p', { class: 'muted' }, armed ? 'Tage antippen, um die Schicht zu setzen' : 'Tag antippen, um die Stunden einzustellen'))),
-      h('button', { class: 'iconbtn iconbtn--fog', type: 'button', 'aria-label': `${staff.name} bearbeiten`, onclick: () => staffSheet(staff) }, icon('pencil', 18))),
+      h('button', { class: 'iconbtn iconbtn--fog', type: 'button', 'aria-label': `${staff.name} bearbeiten`, onclick: () => staffSheet(ctx, staff) }, icon('pencil', 18))),
     calendar({
       year: ui.y, month: ui.m,
       onNav: delta => { const n = D.shiftMonth(ui.y, ui.m, delta); set({ y: n.y, m: n.m }); },

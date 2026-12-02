@@ -103,6 +103,9 @@ export function seg(options, value, onChange, label) {
 
 let sheet = null;
 
+// Solange ein Dialog offen ist, bleibt die Seite dahinter für Tastatur und Vorlesehilfen gesperrt.
+const behind = locked => document.querySelectorAll('.top, #main, #dock').forEach(el => el.toggleAttribute('inert', locked));
+
 export function openSheet(content, { label = 'Dialog', onClose } = {}) {
   closeSheet(true);
   const panel = h('div', { class: 'sheet__panel', role: 'dialog', 'aria-modal': 'true', 'aria-label': label, tabindex: '-1' },
@@ -114,6 +117,7 @@ export function openSheet(content, { label = 'Dialog', onClose } = {}) {
   sheet = { el, panel, onKey, onClose, prev: document.activeElement };
   document.getElementById('sheet-root').append(el);
   document.documentElement.classList.add('has-sheet');
+  behind(true);
   requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('is-open')));
   panel.focus({ preventScroll: true });
 }
@@ -131,6 +135,7 @@ export function closeSheet(instant) {
   sheet = null;
   document.removeEventListener('keydown', s.onKey);
   document.documentElement.classList.remove('has-sheet');
+  behind(false);
   if (instant) s.el.remove();
   else {
     s.el.classList.add('is-closing');

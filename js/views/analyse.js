@@ -52,8 +52,10 @@ function collect({ from, n }) {
 
   const open = CONFIG.hours.filter(Boolean);
   const hours = [...perHour.keys()];
-  const h0 = Math.min(...open.map(r => Math.floor(r[0] / 60)), ...hours);
-  const h1 = Math.max(...open.map(r => Math.ceil(r[1] / 60) - 1), ...hours);
+  const from0 = [...open.map(r => Math.floor(r[0] / 60)), ...hours];
+  const to0 = [...open.map(r => Math.ceil(r[1] / 60) - 1), ...hours];
+  const h0 = from0.length ? Math.min(...from0) : 9;
+  const h1 = to0.length ? Math.max(...to0) : 18;
   const byHour = Array.from({ length: h1 - h0 + 1 }, (_, i) => ({ hour: h0 + i, count: perHour.get(h0 + i) || 0 }));
   const services = [...perService.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
   return { days, byHour, services, staff: [...perStaff.values()], tot };

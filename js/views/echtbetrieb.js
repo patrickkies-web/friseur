@@ -31,13 +31,13 @@ function noShow(a) {
   toast(`${a.name} als nicht erschienen eingetragen.`);
 }
 
-function stampLine(a) {
+function stampLine(a, where = 'now') {
   const c = store.customer(a.customerId);
   const T = CONFIG.loyalty.target;
   if (!c) return h('p', { class: 'now__stamp muted' }, 'Kein Kundenkonto, deshalb kein Stempel');
   if (a.free) return h('p', { class: 'now__stamp' }, icon('gift', 18), 'Gutschein eingelöst, dieser Besuch ist gratis');
   return h('label', { class: 'check now__stamp' },
-    h('input', { type: 'checkbox', id: 'stamp-' + a.id, checked: ui.stamp[a.id] !== false, onchange: e => { ui.stamp[a.id] = e.target.checked; } }),
+    h('input', { type: 'checkbox', id: `stamp-${where}-${a.id}`, checked: ui.stamp[a.id] !== false, onchange: e => { ui.stamp[a.id] = e.target.checked; } }),
     h('span', null, `Stempel geben, bisher ${c.stamps} von ${T}`));
 }
 
@@ -61,8 +61,8 @@ function actionSheet(a) {
   const open = a.status === 'booked' || a.status === 'active';
   openSheet(h('div', { class: 'form' },
     sheetHead(a.name, `${D.relDay(a.date)} um ${D.time(a.start)} Uhr, ${a.label}${p ? ' bei ' + p.name : ''}`),
-    open ? stampLine(a) : null,
-    a.status === 'booked' ? act('Aufrufen', () => call(a), 'btn--ink') : null,
+    open ? stampLine(a, 'sheet') : null,
+    a.status === 'booked' && a.date === D.today() ? act('Aufrufen', () => call(a), 'btn--ink') : null,
     open ? act('War da, Besuch bestätigen', () => confirmVisit(a), a.status === 'active' ? 'btn--ink' : 'btn--fog') : null,
     open ? act('Nicht erschienen', () => noShow(a)) : null,
     a.status === 'active' ? act('Zurück in die Warteliste', () => store.setStatus(a.id, 'booked')) : null,
@@ -92,7 +92,8 @@ export function render(root, ctx) {
   const all = store.apptsOn(ui.date);
   const list = ui.staff ? all.filter(a => a.staffId === ui.staff) : all;
   const active = list.filter(a => a.status === 'active');
-  const open = list.filter(a => a.status === 'booked');
+  // An anderen Tagen gibt es kein „Jetzt dran": dort steht ein laufender Termin mit in der Liste.
+  const open = list.filter(a => a.status === 'booked' || (!isToday && a.status === 'active'));
   const closed = list.filter(a => a.status === 'done' || a.status === 'noshow');
   const next = nextUp(list);
   const team = s.staff.map(p => ({ p, plan: store.dayPlan(p.id, ui.date) }));
@@ -101,6 +102,7 @@ export function render(root, ctx) {
   const week = D.range(D.weekStart(ui.date), 7);
   const set = patch => { Object.assign(ui, patch); ctx.rerender(); };
   const clock = h('span', { class: 'clock num' }, D.time(D.nowMin()));
+  const stale = isToday && !all.length && s.seededOn !== t;
 
   put(root, 
     pageHead('Echtbetrieb', D.longDate(ui.date), isToday ? clock : h('button', { class: 'btn btn--small btn--paper', type: 'button', onclick: () => set({ date: t }) }, 'Zu heute')),
@@ -112,6 +114,10 @@ export function render(root, ctx) {
         'aria-label': `${D.longDate(d)}, ${store.apptsOn(d).length} Termine`, onclick: () => set({ date: d }),
       }, h('span', null, D.WD[D.dow(d)]), h('strong', { class: 'num' }, D.parse(d).getDate()), h('small', { class: 'num' }, store.apptsOn(d).length || '–'))),
       h('button', { class: 'iconbtn', type: 'button', 'aria-label': 'Woche vor', onclick: () => set({ date: D.addDays(ui.date, 7) }) }, icon('right', 20))),
+
+    stale ? h('section', { class: 'card' },
+      h('p', null, 'Die Beispieldaten stammen von einem früheren Tag, deshalb steht für heute nichts im Plan.'),
+      h('button', { class: 'btn btn--ink', type: 'button', onclick: () => store.reset() }, 'Demo für heute neu aufsetzen')) : null,
 
     h('div', { class: 'live' },
       h('div', { class: 'live__col' },

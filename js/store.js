@@ -411,5 +411,5 @@ function seed() {
   const later = appts.find(a => a.date > D.addDays(t, 8) && a.status === 'booked' && !a.customerId);
   if (later) Object.assign(later, { name: customers[5].name, customerId: customers[5].id });
 
-  return { v: 2, staff, shifts, plan, categories, services, appts, customers, me: null, ui: { step: 30 } };
+  return { v: 2, seededOn: t, staff, shifts, plan, categories, services, appts, customers, me: null, ui: { step: 30 } };
 }
