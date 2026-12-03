@@ -1,0 +1,148 @@
+/* Willkommensseite (index.html). Baut auf theme.css und app.css auf: gleiche Farben, Schrift und Knöpfe wie die App.
+   Idee: Der Salonname steht riesig da, direkt darunter die nächsten freien Termine zum Antippen.
+   Jeder Abschnitt endet in einem Weg zum Buchen; am Handy bleibt der Knopf unten in Daumennähe. */
+
+.site { padding-bottom: env(safe-area-inset-bottom, 0px); }
+.site a.row, .site a.pill, .site a.tcard { color: inherit; text-decoration: none; }
+
+/* ---------- Kopfzeile ---------- */
+
+.site-top .top__in { gap: 16px; }
+.site-nav { display: none; gap: 4px; margin-left: auto; }
+.site-nav a { padding: 8px 12px; border-radius: var(--r-pill); color: var(--ink-2); font-size: 15px; font-weight: 700; text-decoration: none; transition: background-color 150ms ease, color 150ms ease; }
+@media (min-width: 760px) { .site-nav { display: flex; } }
+
+/* ---------- Grundraster ---------- */
+
+.site-main { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 56px; max-width: 1120px; margin: 0 auto; padding: 8px 16px 72px; }
+.s-block { display: flex; flex-direction: column; gap: 14px; scroll-margin-top: 80px; }
+.s-title { font-size: clamp(28px, 7.4vw, 46px); line-height: 1.04; font-weight: 800; letter-spacing: -0.028em; text-wrap: balance; }
+.s-copy { max-width: 56ch; color: var(--ink-2); font-size: 17px; line-height: 1.5; }
+.s-card { gap: 0; padding: 8px 20px; }
+.s-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-top: 4px; }
+
+/* ---------- Ankommen ---------- */
+
+.s-hero { display: grid; gap: 24px; padding: 28px 20px 20px; border-radius: var(--r-xl); }
+.s-hero__text { display: flex; flex-direction: column; align-items: flex-start; gap: 18px; }
+.s-hero__title { font-size: clamp(52px, 16vw, 112px); line-height: 0.9; font-weight: 800; letter-spacing: -0.045em; text-wrap: balance; }
+.s-hero__lead { max-width: 34ch; font-size: 18px; line-height: 1.45; }
+.s-hero__free { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 460px; }
+.s-hero__label { font-size: 14px; font-weight: 700; }
+.s-hero__free .pills { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.s-hero__free .pill { min-width: 0; padding-inline: 4px; }
+.s-hero__ctas { display: flex; flex-wrap: wrap; gap: 10px; }
+@media (min-width: 900px) {
+  .s-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); align-items: center; gap: 40px; padding: 48px; }
+  .s-hero .photo--hero { aspect-ratio: 4 / 3.4; }
+}
+
+/* ---------- Fotos und ihre Platzhalter ---------- */
+
+.photo { position: relative; margin: 0; overflow: hidden; border-radius: var(--r-lg); background: var(--fog); }
+.photo img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+.photo--hero { aspect-ratio: 3 / 2; }
+.photo--tall { aspect-ratio: 4 / 5; }
+.photo--square, .photo--portrait { aspect-ratio: 1; }
+.photo--wide { aspect-ratio: 3 / 2; }
+.photo__hint, .photo__fallback { display: none; }
+/* Solange die Datei fehlt: gestrichelter Rahmen mit Dateiname und dem, was aufs Foto soll */
+.photo.is-missing { display: grid; place-items: center; background: rgba(255, 255, 255, 0.55); outline: 2px dashed rgba(19, 21, 20, 0.28); outline-offset: -10px; }
+.photo.is-missing img { display: none; }
+.photo.is-missing .photo__hint { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 34ch; padding: 24px; color: var(--ink-2); font-size: 14px; line-height: 1.45; text-align: center; }
+.photo__hint::before { content: ""; width: 34px; height: 34px; margin-bottom: 4px; opacity: 0.7;
+  background: no-repeat center / contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23131514' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8.5h3l1.6-2.5h6.8L17 8.5h3a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5a1 1 0 0 1 1-1z'/%3E%3Ccircle cx='12' cy='13.5' r='3.5'/%3E%3C/svg%3E"); }
+.photo__hint strong { color: var(--ink); font-size: 14.5px; font-weight: 800; font-variant-numeric: tabular-nums; }
+/* Team: ohne Foto erst einmal die farbige Initiale, darunter klein der Dateiname */
+.photo--portrait.is-missing { align-content: center; gap: 8px; }
+.photo--portrait.is-missing .photo__fallback { display: block; }
+.photo--portrait.is-missing .photo__hint { gap: 2px; padding: 0 12px; font-size: 11.5px; }
+.photo--portrait.is-missing .photo__hint::before, .photo--portrait.is-missing .photo__hint span { display: none; }
+.photo--portrait.is-missing .photo__hint strong { font-size: 11.5px; font-weight: 700; color: var(--ink-3); }
+
+/* ---------- Bei uns ---------- */
+
+.s-about { display: grid; gap: 24px; }
+.s-about__text { display: flex; flex-direction: column; gap: 16px; }
+.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 6px; }
+.facts .fact { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 2px; padding: 14px; border-radius: var(--r-md); background: var(--paper); }
+.facts dd { margin: 0; font-size: 19px; line-height: 1.15; font-weight: 800; letter-spacing: -0.01em; }
+.facts dt { color: var(--ink-3); font-size: 13px; font-weight: 600; }
+@media (min-width: 900px) {
+  .s-about { grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); align-items: center; gap: 48px; }
+}
+
+/* ---------- Team ---------- */
+
+.team-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (min-width: 900px) { .team-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; } }
+.tcard { display: flex; flex-direction: column; overflow: hidden; border-radius: var(--r-lg); background: var(--paper); transition: transform 140ms var(--ease-out); }
+.tcard:active { transform: scale(0.98); }
+.tcard .photo { border-radius: 0; }
+.tcard__body { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px 14px; }
+.tcard__name { font-size: 19px; font-weight: 800; }
+.tcard .weekdots { margin: 8px 0 10px; }
+.tcard .weekdots i { width: auto; flex: 1; min-width: 0; font-size: 10.5px; }
+.tcard__cta { display: inline-flex; align-items: center; gap: 4px; font-size: 14.5px; font-weight: 800; }
+
+/* ---------- Stempelkarte ---------- */
+
+.s-loyalty { display: grid; gap: 24px; padding: 28px 20px; border-radius: var(--r-xl); }
+.s-loyalty > div:first-child { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+.s-loyalty .s-copy { color: var(--ink); }
+.s-stamps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; max-width: 380px; }
+@media (min-width: 900px) { .s-loyalty { grid-template-columns: 1.2fr 1fr; align-items: center; gap: 48px; padding: 48px; } }
+
+/* ---------- Einblicke: am Handy wischen, am großen Bildschirm vier nebeneinander ---------- */
+
+.gallery { display: grid; grid-auto-flow: column; grid-auto-columns: 78%; gap: 12px; margin: 0 -16px; padding: 2px 16px 6px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.gallery::-webkit-scrollbar { display: none; }
+.gallery .photo { scroll-snap-align: start; }
+@media (min-width: 760px) { .gallery { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; padding: 0; overflow: visible; } }
+
+/* ---------- So findest du uns ---------- */
+
+.s-visit { display: grid; gap: 16px; }
+.s-visit__info { gap: 12px; padding: 22px 20px; }
+.s-address { font-size: 18px; font-weight: 700; line-height: 1.4; }
+.s-contact { display: flex; flex-wrap: wrap; gap: 8px; }
+.s-hours-title { margin-top: 8px; }
+@media (min-width: 900px) { .s-visit { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: stretch; } .s-visit .photo { aspect-ratio: auto; min-height: 360px; } }
+
+/* ---------- Abschluss ---------- */
+
+.s-final { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; padding: 32px 22px; border-radius: var(--r-xl); scroll-margin-top: 80px; }
+.s-final__title { font-size: clamp(34px, 9vw, 64px); line-height: 1; font-weight: 800; letter-spacing: -0.035em; }
+.s-final__next { max-width: 40ch; font-size: 18px; }
+@media (min-width: 900px) { .s-final { padding: 56px 48px; } }
+
+/* ---------- Fuß ---------- */
+
+.site-foot { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 12px; max-width: 1120px; margin: 0 auto; padding: 8px 20px 120px; color: var(--ink-2); font-size: 14.5px; }
+.site-foot__links { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.site-foot__links a { color: var(--ink); font-weight: 700; }
+.site-foot__demo { color: var(--ink-3); font-size: 13px; }
+@media (min-width: 760px) { .site-foot { padding-bottom: 48px; } }
+
+/* ---------- Buchen-Leiste am Handy ---------- */
+
+.sticky-cta { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 30; transform: translateY(calc(100% + 24px)); transition: transform 320ms var(--ease-drawer); }
+.sticky-cta.is-on { transform: none; }
+.sticky-cta__btn { width: 100%; min-height: 60px; box-shadow: var(--shadow-float); }
+.sticky-cta__btn span { display: flex; flex-direction: column; align-items: center; line-height: 1.2; }
+.sticky-cta__btn small { color: #D7DBD6; font-size: 13px; font-weight: 600; }
+.sticky-cta__btn small:empty { display: none; }
+@media (min-width: 760px) { .sticky-cta { display: none; } }
+
+/* ---------- Maus statt Finger ---------- */
+
+@media (hover: hover) and (pointer: fine) {
+  .site-nav a:hover { background: var(--paper); color: var(--ink); }
+  .tcard:hover { box-shadow: inset 0 0 0 1.5px var(--ink-3); }
+  .tcard:hover .tcard__cta { text-decoration: underline; text-underline-offset: 3px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tcard:active { transform: none; }
+  .sticky-cta { transition: none; }
+}

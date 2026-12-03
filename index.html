@@ -3,38 +3,178 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Friseur-App Demo</title>
-  <meta name="description" content="Beispielsalon mit Terminbuchung, Stempelkarte, Dienstplan, Kundenstamm und Echtbetrieb.">
+  <title>Salon Fjell</title>
+  <meta name="description" content="Friseur und Barber in der Lindenstraße. Termine online buchen, Preise ansehen, das Team kennenlernen.">
   <meta name="theme-color" content="#ECEEEA">
-  <!-- Schrift: vor dem Echtbetrieb lokal einbinden, siehe README (Datenschutz) -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Urbanist:wght@500;600;700;800&display=swap">
+  <link rel="preload" href="fonts/urbanist.woff" as="font" type="font/woff" crossorigin>
+  <link rel="stylesheet" href="css/fonts.css">
   <link rel="stylesheet" href="css/theme.css">
   <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/site.css">
 </head>
-<body>
+<body class="site">
   <div class="glow" aria-hidden="true"></div>
 
-  <header class="top">
+  <header class="top site-top">
     <div class="top__in">
-      <a class="brand" href="#start" aria-label="Zur Startseite">
+      <a class="brand" href="#start" aria-label="Nach oben">
         <span class="brand__mark" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.500h16v3.500H4zM6.500 11v6M9.500 11v6M12.500 11v6M15.500 11v6M18.500 11v4"/></svg>
         </span>
-        <span id="brand-name">Salon</span>
+        <span data-salon="short">Salon</span>
       </a>
-      <div id="side"></div>
+      <nav class="site-nav" aria-label="Abschnitte">
+        <a href="#preise">Preise</a>
+        <a href="#team">Team</a>
+        <a href="#besuch">Anfahrt</a>
+      </nav>
+      <a class="btn btn--ink btn--small" href="app.html#termin">Termin buchen</a>
     </div>
   </header>
 
-  <main id="main" class="page" tabindex="-1"></main>
+  <main class="site-main" id="start">
 
-  <nav id="dock" class="dock" aria-label="Bereiche"></nav>
-  <div id="sheet-root"></div>
-  <div id="toast-root" aria-live="polite"></div>
+    <!-- 1 Ankommen: Name, ein Satz, freie Zeiten zum Antippen, das große Foto -->
+    <section class="s-hero wash">
+      <div class="s-hero__text">
+        <h1 class="s-hero__title" data-salon="name">Salon</h1>
+        <p class="s-hero__lead" data-site="lead"></p>
+        <div class="s-hero__free" id="free" hidden>
+          <p class="s-hero__label" id="free-label">Nächste freie Termine</p>
+          <div class="pills" id="free-pills"></div>
+        </div>
+        <div class="s-hero__ctas">
+          <a class="btn btn--ink btn--xl" id="hero-cta" href="app.html#termin">Termin buchen</a>
+          <a class="btn btn--paper" href="#preise">Preise ansehen</a>
+        </div>
+      </div>
+      <figure class="photo photo--hero">
+        <img src="fotos/hero.jpg" alt="Blick in den Salon" data-photo>
+        <figcaption class="photo__hint">
+          <strong>fotos/hero.jpg</strong>
+          <span>Der Salon von innen, aus Sicht der Kundschaft: Stuhl, Spiegel, Licht. Querformat 3:2, mindestens 1600 Pixel breit.</span>
+        </figcaption>
+      </figure>
+    </section>
 
-  <noscript><p style="padding:24px">Diese Demo braucht JavaScript.</p></noscript>
-  <script type="module" src="js/app.js"></script>
+    <!-- 2 Wer wir sind: kurzer Text, Zahlen aus dem echten Betrieb, Foto vom Handwerk -->
+    <section class="s-block s-about" id="ueber-uns">
+      <div class="s-about__text">
+        <h2 class="s-title">Bei uns</h2>
+        <p class="s-copy" data-site="about"></p>
+        <dl class="facts" id="facts"></dl>
+      </div>
+      <figure class="photo photo--tall">
+        <img src="fotos/handwerk.jpg" loading="lazy" alt="Hände mit Schere und Kamm bei der Arbeit" data-photo>
+        <figcaption class="photo__hint">
+          <strong>fotos/handwerk.jpg</strong>
+          <span>Hände bei der Arbeit, Schere und Kamm im Haar, nah dran. Hochformat 4:5.</span>
+        </figcaption>
+      </figure>
+    </section>
+
+    <!-- 3 Was es kostet: beliebte Leistungen, jede Zeile bucht direkt -->
+    <section class="s-block" id="preise">
+      <h2 class="s-title">Beliebt bei uns</h2>
+      <p class="s-copy">Tipp auf eine Leistung, und du landest direkt bei den freien Terminen.</p>
+      <div class="card s-card">
+        <div class="rows" id="top-services"></div>
+      </div>
+      <div class="s-actions">
+        <a class="btn btn--ink" href="app.html#termin">Termin buchen</a>
+        <a class="link" href="app.html#preise">Alle Preise ansehen</a>
+      </div>
+    </section>
+
+    <!-- 4 Wer dich bedient: Porträts, Arbeitstage, Buchen bei genau dieser Person -->
+    <section class="s-block" id="team">
+      <h2 class="s-title">Wer dich bedient</h2>
+      <p class="s-copy">Such dir aus, bei wem du sitzen möchtest. Die Punkte zeigen, an welchen Tagen diese Woche jemand da ist.</p>
+      <div class="team-grid" id="team-grid"></div>
+    </section>
+
+    <!-- 5 Wiederkommen lohnt sich -->
+    <section class="s-loyalty wash">
+      <div>
+        <h2 class="s-title">Der zehnte Haarschnitt geht aufs Haus</h2>
+        <p class="s-copy" data-site="loyalty"></p>
+        <a class="btn btn--ink" href="app.html#karte">Stempelkarte anlegen</a>
+      </div>
+      <div class="s-stamps" aria-hidden="true" id="stamps"></div>
+    </section>
+
+    <!-- 6 Einblicke: Ergebnisse statt Versprechen -->
+    <section class="s-block" id="einblicke">
+      <h2 class="s-title">Einblicke</h2>
+      <p class="s-copy">Ein paar Arbeiten aus den letzten Wochen.</p>
+      <div class="gallery">
+        <figure class="photo photo--square">
+          <img src="fotos/arbeit-1.jpg" loading="lazy" alt="Fertiger Herrenschnitt von der Seite" data-photo>
+          <figcaption class="photo__hint"><strong>fotos/arbeit-1.jpg</strong><span>Ein fertiger Herrenschnitt oder Fade, von der Seite. Quadratisch.</span></figcaption>
+        </figure>
+        <figure class="photo photo--square">
+          <img src="fotos/arbeit-2.jpg" loading="lazy" alt="Farbe im Tageslicht" data-photo>
+          <figcaption class="photo__hint"><strong>fotos/arbeit-2.jpg</strong><span>Farbe oder Balayage im Tageslicht, von hinten. Quadratisch.</span></figcaption>
+        </figure>
+        <figure class="photo photo--square">
+          <img src="fotos/arbeit-3.jpg" loading="lazy" alt="Bartpflege in Nahaufnahme" data-photo>
+          <figcaption class="photo__hint"><strong>fotos/arbeit-3.jpg</strong><span>Bart trimmen, Nahaufnahme mit Messer oder Maschine. Quadratisch.</span></figcaption>
+        </figure>
+        <figure class="photo photo--square">
+          <img src="fotos/arbeit-4.jpg" loading="lazy" alt="Arbeitsplatz mit Scheren und Kämmen" data-photo>
+          <figcaption class="photo__hint"><strong>fotos/arbeit-4.jpg</strong><span>Ein Arbeitsplatz von oben: Scheren, Kämme, Bürsten. Quadratisch.</span></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- 7 Hinkommen: Ladenfront, Adresse, Zeiten -->
+    <section class="s-block s-visit" id="besuch">
+      <figure class="photo photo--wide">
+        <img src="fotos/aussen.jpg" loading="lazy" alt="Ladenfront von der Straße" data-photo>
+        <figcaption class="photo__hint">
+          <strong>fotos/aussen.jpg</strong>
+          <span>Die Ladenfront von der Straße mit Schild, damit man euch wiedererkennt. Querformat 3:2.</span>
+        </figcaption>
+      </figure>
+      <div class="card s-card s-visit__info">
+        <h2 class="s-title">So findest du uns</h2>
+        <p class="s-address"><span data-salon="street"></span><br><span data-salon="city"></span></p>
+        <div class="s-contact">
+          <a class="btn btn--fog btn--small" id="maps" href="#" rel="noopener">Route planen</a>
+          <a class="btn btn--fog btn--small" id="phone" href="#">Anrufen</a>
+        </div>
+        <p class="muted" id="phone-text"></p>
+        <h3 class="h3 s-hours-title">Öffnungszeiten</h3>
+        <dl class="hours" id="hours"></dl>
+      </div>
+    </section>
+
+    <!-- 8 Zum Schluss nur noch eins: buchen -->
+    <section class="s-final wash" id="buchen">
+      <h2 class="s-final__title">Dein nächster Termin</h2>
+      <p class="s-final__next" id="final-next">Such dir Zeit und Person aus.</p>
+      <a class="btn btn--ink btn--xl" id="final-cta" href="app.html#termin">Termin buchen</a>
+    </section>
+  </main>
+
+  <footer class="site-foot">
+    <p><strong data-salon="name">Salon</strong><br><span data-salon="street"></span>, <span data-salon="city"></span></p>
+    <nav class="site-foot__links" aria-label="Rechtliches und Zugang">
+      <a href="impressum.html">Impressum</a>
+      <a href="datenschutz.html">Datenschutz</a>
+      <a href="app.html#echtbetrieb">Für das Team</a>
+    </nav>
+    <p class="site-foot__demo" data-site="demo"></p>
+  </footer>
+
+  <!-- Unten am Handy: Buchen bleibt immer in Daumennähe, sobald der obere Knopf aus dem Bild ist -->
+  <div class="sticky-cta" id="sticky" aria-hidden="true">
+    <a class="btn btn--ink sticky-cta__btn" href="app.html#termin" tabindex="-1">
+      <span><strong>Termin buchen</strong><small id="sticky-next"></small></span>
+    </a>
+  </div>
+
+  <noscript><p class="s-copy" style="padding:24px">Für freie Termine und Preise braucht diese Seite JavaScript.</p></noscript>
+  <script type="module" src="js/site.js"></script>
 </body>
 </html>

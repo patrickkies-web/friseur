@@ -1,0 +1,9 @@
+/* Urbanist liegt im Projekt (SIL Open Font License, siehe fonts/OFL.txt).
+   So lädt die Seite keine Schrift von fremden Servern. Eine Datei, alle Stärken von 100 bis 900. */
+@font-face {
+  font-family: "Urbanist";
+  src: url("../fonts/urbanist.woff") format("woff");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}

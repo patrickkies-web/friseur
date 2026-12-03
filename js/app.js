@@ -121,8 +121,26 @@ function chrome(name, route) {
       icon(r.icon, 22), h('span', null, r.label))));
 }
 
+// Von der Willkommensseite kommen Links wie app.html?leistung=herren&tag=2026-12-03&zeit=780#termin.
+// Sie wählen beim Buchen schon vor, was feststeht; danach verschwindet der Zusatz aus der Adresse.
+function fromQuery() {
+  try {
+    const q = new URLSearchParams(location.search);
+    if (!q.toString()) return;
+    const p = {};
+    if (q.get('leistung')) p.serviceId = q.get('leistung');
+    if (q.get('mit')) p.staffId = q.get('mit');
+    if (q.get('tag')) p.date = q.get('tag');
+    if (q.get('zeit') && q.get('tag')) p.start = Number(q.get('zeit'));
+    if (Object.keys(p).length && routeName() === 'termin') params = p;
+    history.replaceState(null, '', location.pathname + location.hash);
+  } catch { /* ohne Zusatz geht es einfach beim ersten Schritt los */ }
+}
+
 document.getElementById('brand-name').textContent = CONFIG.salon.short;
+document.title = `Termin buchen bei ${CONFIG.salon.name}`;
 store.init();
+fromQuery();
 store.subscribe(() => update(true));
 window.addEventListener('hashchange', () => update(false));
 render();

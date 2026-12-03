@@ -29,7 +29,24 @@ function save() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* ohne Speicher läuft die Demo im Arbeitsspeicher */ }
 }
 
-export function init() { state = load() || seed(); index = null; confirmDue(); save(); }
+// Fingerabdruck der Startwerte aus js/config.js. Ändert sich die Datei, werden die Beispieldaten neu aufgesetzt,
+// damit eine Änderung an Team, Leistungen oder Zeiten auch im eigenen Browser sofort sichtbar ist.
+function configSig() {
+  const text = JSON.stringify([CONFIG.team, CONFIG.shifts, CONFIG.services, CONFIG.categories, CONFIG.hours, CONFIG.loyalty]);
+  let x = 0;
+  for (let i = 0; i < text.length; i++) x = (Math.imul(x, 31) + text.charCodeAt(i)) | 0;
+  return String(x);
+}
+
+export function init() {
+  const sig = configSig();
+  const loaded = load();
+  state = loaded && loaded.sig === sig ? loaded : seed();
+  state.sig = sig;
+  index = null;
+  confirmDue();
+  save();
+}
 export const get = () => state;
 export function subscribe(fn) { subs.add(fn); return () => subs.delete(fn); }
 
@@ -48,7 +65,7 @@ export function batch(fn) {
   try { return fn(); } finally { if (--batching === 0) commit(); }
 }
 
-export function reset() { state = seed(); confirmDue(); commit(); }
+export function reset() { state = seed(); state.sig = configSig(); confirmDue(); commit(); }
 
 /* ---------- Uhrzeit ---------- */
 
@@ -460,25 +477,12 @@ function seed() {
   const categories = CONFIG.categories.map(c => ({ ...c }));
   const svc = id => services.find(s => s.id === id);
 
-  const staff = [
-    { id: 's1', name: 'Mira', role: 'Friseurmeisterin', color: C[0], pin: '1111' },
-    { id: 's2', name: 'Jonas', role: 'Barber', color: C[1], pin: '2222' },
-    { id: 's3', name: 'Leyla', role: 'Coloristin', color: C[2], pin: '3333' },
-    { id: 's4', name: 'Tom', role: 'Auszubildender', color: C[3], pin: '4444' },
-  ];
-  const shifts = [
-    { id: 'sh1', name: 'Früh', start: 540, end: 840 },
-    { id: 'sh2', name: 'Spät', start: 780, end: 1140 },
-    { id: 'sh3', name: 'Ganztag', start: 540, end: 1080 },
-    { id: 'sh4', name: 'Samstag', start: 540, end: 900 },
-  ];
+  // Team und Schichten kommen aus js/config.js
+  const shifts = CONFIG.shifts.map((x, i) => ({ id: 'sh' + (i + 1), name: x.name, start: x.start, end: x.end }));
+  const staff = CONFIG.team.map((m, i) => ({ id: 's' + (i + 1), name: m.name, role: m.role || '', color: C[i % C.length], pin: m.pin || String((i % 9) + 1).repeat(4) }));
   // Wochenmuster je Person, Montag zuerst
-  const week = {
-    s1: [null, 'sh3', 'sh3', 'sh3', 'sh3', 'sh4', null],
-    s2: ['sh2', 'sh2', 'sh2', 'sh2', 'sh2', 'sh4', null],
-    s3: ['sh1', 'sh2', 'sh1', 'sh2', 'sh1', null, null],
-    s4: ['sh1', 'sh1', 'sh1', 'sh1', null, 'sh4', null],
-  };
+  const week = Object.fromEntries(staff.map((p, i) => [p.id, Array.from({ length: 7 }, (_, d) => shifts.find(x => x.name === CONFIG.team[i].week?.[d])?.id || null)]));
+  const sid = id => (staff.some(p => p.id === id) ? id : staff[0].id); // falls das Team kleiner ist als die Beispieldaten
   const shiftOn = (sid, date) => shifts.find(x => x.id === week[sid][D.dow(date)]) || null;
 
   const plan = {};
@@ -492,9 +496,10 @@ function seed() {
   }
   // Damit der Echtbetrieb an jedem Wochentag etwas zeigt, ist heute immer Betrieb.
   if (staff.filter(s => plan[s.id][t]).length < 3) staff.slice(0, 3).forEach(s => { plan[s.id][t] = { r: [[540, 1080]] }; });
-  const markSick = (sid, from, dir) => {
+  const markSick = (who, from, dir) => {
+    if (!plan[who]) return;
     for (let i = from; Math.abs(i) < 30; i += dir) {
-      const p = plan[sid][D.addDays(t, i)];
+      const p = plan[who][D.addDays(t, i)];
       if (p) { p.sick = true; return; }
     }
   };
@@ -548,16 +553,17 @@ function seed() {
     ['Ben Richter', '0171 3920042', 30, 12, 's4', 'herren', 1],
   ];
   const T = CONFIG.loyalty.target;
-  const customers = regs.map(([name, contact, every, ago, sid, sv, count], ci) => {
+  const customers = regs.map(([name, contact, every, ago, wanted, sv, count], ci) => {
+    const staffId = sid(wanted);
     const c = { id: 'c' + (ci + 1), name, contact, stamps: count % T, vouchers: Math.floor(count / T), since: t };
     let off = -ago;
     for (let k = 0; k < count; k++) {
       let d = D.addDays(t, off);
-      for (let g = 0; g < 7 && !shiftOn(sid, d); g++) d = D.addDays(d, -1);
-      const sh = shiftOn(sid, d) || shifts[2];
+      for (let g = 0; g < 7 && !shiftOn(staffId, d); g++) d = D.addDays(d, -1);
+      const sh = shiftOn(staffId, d) || shifts[0] || { start: 540, end: 1080 };
       const s = svc(sv);
       const start = sh.start + Math.floor(rnd() * ((sh.end - sh.start - s.dur) / 30)) * 30;
-      add(d, start, s, sid, name, c.id, 'done').stamped = true;
+      add(d, start, s, staffId, name, c.id, 'done').stamped = true;
       c.since = d;
       off -= every + Math.round((rnd() - 0.5) * 6);
     }

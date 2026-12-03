@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Termin buchen</title>
+  <meta name="description" content="Beispielsalon mit Terminbuchung, Stempelkarte, Dienstplan, Kundenstamm und Echtbetrieb.">
+  <meta name="theme-color" content="#ECEEEA">
+  <!-- Schrift liegt im Projekt (fonts/), es wird nichts von Google geladen -->
+  <link rel="preload" href="fonts/urbanist.woff" as="font" type="font/woff" crossorigin>
+  <link rel="stylesheet" href="css/fonts.css">
+  <link rel="stylesheet" href="css/theme.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <div class="glow" aria-hidden="true"></div>
+
+  <header class="top">
+    <div class="top__in">
+      <a class="brand" href="index.html" aria-label="Zur Willkommensseite">
+        <span class="brand__mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.500h16v3.500H4zM6.500 11v6M9.500 11v6M12.500 11v6M15.500 11v6M18.500 11v4"/></svg>
+        </span>
+        <span id="brand-name">Salon</span>
+      </a>
+      <div id="side"></div>
+    </div>
+  </header>
+
+  <main id="main" class="page" tabindex="-1"></main>
+
+  <nav id="dock" class="dock" aria-label="Bereiche"></nav>
+  <div id="sheet-root"></div>
+  <div id="toast-root" aria-live="polite"></div>
+
+  <noscript><p style="padding:24px">Diese Demo braucht JavaScript.</p></noscript>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

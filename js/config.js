@@ -9,6 +9,18 @@ export const CONFIG = {
     street: 'Lindenstraße 12',
     city: '12345 Musterstadt',
     phone: '01234 567890',
+    email: 'hallo@salon-fjell.example',
+  },
+
+  // Texte der Willkommensseite (index.html). Fotos liegen in fotos/, was wohin gehört, steht in fotos/LIESMICH.md.
+  site: {
+    lead: 'Friseur und Barber in der Lindenstraße. Such dir Zeit und Person aus, um den Rest kümmern wir uns.',
+    about: 'Bei uns sitzt du nicht am Fließband. Wir nehmen uns Zeit für die Beratung, sagen ehrlich, was zu deinem Haar passt, und arbeiten so, dass der Schnitt auch nach drei Wochen noch sitzt.',
+    loyalty: 'Jeder Besuch bringt einen Stempel, der zehnte Haarschnitt geht aufs Haus. Du musst nichts vorzeigen: Die Stempel kommen von selbst, sobald du da warst.',
+    // Link für die Wegbeschreibung. Leer lassen, dann wird aus der Adresse ein Google-Maps-Link gebaut.
+    maps: '',
+    // Hinweis unten auf der Seite. Für einen echten Salon leeren.
+    demo: 'Beispielsalon zum Ausprobieren. Buchungen bleiben nur auf deinem Gerät.',
   },
 
   // Öffnungszeiten je Wochentag, Montag zuerst. null heißt geschlossen. Angaben in Minuten ab Mitternacht.
@@ -23,6 +35,23 @@ export const CONFIG = {
 
   // Stempelkarte: nach so vielen bestätigten Besuchen gibt es einen Gutschein
   loyalty: { target: 10, reward: 'ein Haarschnitt' },
+
+  // Team zum Start. Die Zentrale ändert es später in der App. week: Schicht je Wochentag (Montag zuerst), null heißt frei.
+  // Für die Fotos auf der Willkommensseite heißt jede Datei team-<vorname>.jpg, siehe fotos/LIESMICH.md.
+  team: [
+    { name: 'Mira', role: 'Friseurmeisterin', pin: '1111', week: [null, 'Ganztag', 'Ganztag', 'Ganztag', 'Ganztag', 'Samstag', null] },
+    { name: 'Jonas', role: 'Barber', pin: '2222', week: ['Spät', 'Spät', 'Spät', 'Spät', 'Spät', 'Samstag', null] },
+    { name: 'Leyla', role: 'Coloristin', pin: '3333', week: ['Früh', 'Spät', 'Früh', 'Spät', 'Früh', null, null] },
+    { name: 'Tom', role: 'Auszubildender', pin: '4444', week: ['Früh', 'Früh', 'Früh', 'Früh', null, 'Samstag', null] },
+  ],
+
+  // Schichtvorlagen in Minuten ab Mitternacht
+  shifts: [
+    { name: 'Früh', start: 540, end: 840 },
+    { name: 'Spät', start: 780, end: 1140 },
+    { name: 'Ganztag', start: 540, end: 1080 },
+    { name: 'Samstag', start: 540, end: 900 },
+  ],
 
   // Leistung für die Schnellbuchung auf der Startseite
   quickService: 'herren',

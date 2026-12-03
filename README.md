@@ -2,6 +2,19 @@
 
 Gerüst für eine App, die man einmal baut und dann an viele Salons gibt: Kunden buchen Termine und sammeln Stempel, der Salon plant sein Team und arbeitet den Tag ab. Alles läuft im Demo-Modus mit einem erfundenen Beispielsalon.
 
+## Online
+
+Die Seite läuft über GitHub Pages: `https://patrickkies-web.github.io/friseur/`
+
+- `index.html` ist die Willkommensseite für Besucher: Salon vorstellen, Preise, Team, Anfahrt, und alles führt zum Buchen.
+- `app.html` ist die App (Kundenseite, Salon, Mein Platz).
+
+**Fotos einpflegen:** Was wohin gehört, steht in `fotos/LIESMICH.md`. Solange ein Foto fehlt, zeigt die Seite an der Stelle einen gestrichelten Rahmen mit Dateinamen und Beschreibung.
+
+**Texte, Team, Zeiten, Preise:** stehen in `js/config.js`. Ändert sich die Datei, setzt die Demo ihre Beispieldaten im Browser beim nächsten Laden neu auf.
+
+**Rechtliches:** `impressum.html` und `datenschutz.html` sind Vorlagen und müssen vor dem Einsatz für einen echten Salon ausgefüllt werden.
+
 ## Was drin ist
 
 **Kundenseite**
@@ -49,14 +62,22 @@ Es gibt keinen Build-Schritt und keine Abhängigkeiten. Die Seite braucht nur ei
 python3 -m http.server 8000
 ```
 
-Dann `http://localhost:8000` öffnen. Auf GitHub Pages läuft sie ohne weitere Einstellung.
+Dann `http://localhost:8000` öffnen (Willkommensseite) oder `http://localhost:8000/app.html` (App).
 
 ## Aufbau
 
 ```
-index.html          Rahmen der Seite
+index.html          Willkommensseite für Besucher
+app.html            Rahmen der App
+impressum.html      Vorlage Impressum
+datenschutz.html    Vorlage Datenschutz
+fotos/              Fotos der Willkommensseite, siehe fotos/LIESMICH.md
+fonts/              Schrift Urbanist (SIL Open Font License), liegt im Projekt
+css/fonts.css       bindet die Schrift ein
 css/theme.css       Farben, Schrift, Rundungen eines Salons
 css/app.css         Aufbau und Bausteine
+css/site.css        nur für die Willkommensseite
+js/site.js          füllt die Willkommensseite aus denselben Daten wie die App
 js/config.js        Salon: Name, Öffnungszeiten, Stempelkarte, Startwerte fürs Angebot
 js/store.js         Daten, Regeln (freie Termine, Stempel, Rhythmus) und Beispieldaten
 js/dates.js         Datum und Uhrzeit
@@ -76,7 +97,6 @@ Damit der Echtbetrieb zu jeder Tageszeit etwas zeigt, läuft die Demo mit einer 
 
 - **Daten liegen nur im Browser** (`localStorage`). Kunde und Salon sehen dieselben Daten nur auf demselben Gerät. Für den echten Betrieb braucht es einen Server; dafür sind `load()` und `save()` in `js/store.js` die Stelle zum Andocken.
 - **Keine echte Anmeldung**, es wird nichts geprüft und nichts verschickt. Der Knopf „Erinnern" im Kundenstamm zeigt nur, wo die Erinnerung später losgeht.
-- **Schrift kommt von Google Fonts.** Vor dem Echtbetrieb in Deutschland die Schrift lokal einbinden, sonst werden Besucherdaten an Google übertragen.
 - **Keine Kasse.** Eine Kasse braucht in Deutschland eine zertifizierte Sicherheitseinrichtung (TSE).
 
 ## Nächste Schritte
