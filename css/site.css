@@ -8,9 +8,11 @@
 /* ---------- Kopfzeile ---------- */
 
 .site-top .top__in { gap: 16px; }
-.site-nav { display: none; gap: 4px; margin-left: auto; }
+.site-nav { display: none; gap: 4px; margin-inline-start: auto; }
 .site-nav a { padding: 8px 12px; border-radius: var(--r-pill); color: var(--ink-2); font-size: 15px; font-weight: 700; text-decoration: none; transition: background-color 150ms ease, color 150ms ease; }
 @media (min-width: 760px) { .site-nav { display: flex; } }
+.site-top .langbtn { margin-inline-start: auto; }
+@media (min-width: 760px) { .site-top .langbtn { margin-inline-start: 0; } }
 
 /* ---------- Grundraster ---------- */
 
@@ -66,7 +68,8 @@
 .s-about__text { display: flex; flex-direction: column; gap: 16px; }
 .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 6px; }
 .facts .fact { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 2px; padding: 14px; border-radius: var(--r-md); background: var(--paper); }
-.facts dd { margin: 0; font-size: 19px; line-height: 1.15; font-weight: 800; letter-spacing: -0.01em; }
+.facts dd { margin: 0; font-size: 19px; line-height: 1.15; font-weight: 800; letter-spacing: -0.01em; overflow-wrap: anywhere; hyphens: auto; }
+.facts .fact { min-width: 0; }
 .facts dt { color: var(--ink-3); font-size: 13px; font-weight: 600; }
 @media (min-width: 900px) {
   .s-about { grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); align-items: center; gap: 48px; }

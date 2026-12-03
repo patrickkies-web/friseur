@@ -1,6 +1,7 @@
 // Kleine Bausteine für die Oberfläche: Elemente bauen, Symbole, Dialoge, Hinweise, Kalender.
 
 import * as D from './dates.js';
+import { t, isRtl, locale } from './i18n.js';
 
 // h('button', { class: 'btn', onclick: fn }, 'Text') baut ein Element.
 // Texte landen immer als Textknoten im Dokument, nie als HTML.
@@ -22,9 +23,14 @@ export function h(tag, props, ...kids) {
 function add(el, kids) {
   for (const k of kids.flat(Infinity)) {
     if (k == null || k === false) continue;
-    el.append(k.nodeType ? k : document.createTextNode(String(k)));
+    el.append(k.nodeType ? k : document.createTextNode(isolate(String(k))));
   }
 }
+
+// Von rechts nach links: Namen, Uhrzeiten und Preise ohne arabische Buchstaben bekommen eine eigene Schreibrichtung,
+// sonst rutscht z. B. der Punkt aus „Aylin C." an den Anfang.
+const RTL_CHARS = /[\u0590-\u08FF]/;
+const isolate = s => (s && isRtl() && !RTL_CHARS.test(s) ? `\u2068${s}\u2069` : s);
 
 // Wie append, überspringt aber leere Einträge (null, false). Ansichten hängen damit ihre Abschnitte ein.
 export function put(el, ...kids) {
@@ -59,12 +65,15 @@ const ICONS = {
   repeat: '<path d="M17 3.5 20 6.5l-3 3"/><path d="M4 11.5v-1A4 4 0 0 1 8 6.5h12"/><path d="M7 20.5l-3-3 3-3"/><path d="M20 12.5v1a4 4 0 0 1-4 4H4"/>',
   more: '<circle cx="6" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="12" r="1.4"/>',
   user: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1-3.8 3.9-6 7.5-6s6.5 2.2 7.5 6"/>',
+  globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.3 2.4 3.4 5.2 3.4 8.5s-1.1 6.1-3.4 8.5c-2.3-2.4-3.4-5.2-3.4-8.5S9.7 5.9 12 3.5z"/>',
 };
 
 export function icon(name, size = 22) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   const attrs = { viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.9, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' };
   for (const [k, v] of Object.entries(attrs)) s.setAttribute(k, v);
+  // Von rechts nach links zeigen Pfeile andersherum: „zurück“ zeigt dann nach rechts
+  if (isRtl() && (name === 'left' || name === 'right')) name = name === 'left' ? 'right' : 'left';
   s.innerHTML = ICONS[name] || '';
   return s;
 }
@@ -89,9 +98,8 @@ export function avatar(person, size = 40) {
   }, person ? initials(person.name) : '?');
 }
 
-export const eur = n => n === 0 ? 'gratis' : `${Number.isInteger(n) ? n : n.toFixed(2).replace('.', ',')} €`;
-
-export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+export const eur = n => (n === 0 ? t('gratis')
+  : new Intl.NumberFormat(locale(), { style: 'currency', currency: 'EUR', currencyDisplay: 'narrowSymbol', minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 }).format(n));
 
 /* ---------- Auswahl mit zwei bis vier Möglichkeiten ---------- */
 
@@ -109,9 +117,9 @@ let sheet = null;
 // Solange ein Dialog offen ist, bleibt die Seite dahinter für Tastatur und Vorlesehilfen gesperrt.
 const behind = locked => document.querySelectorAll('.top, #main, #dock').forEach(el => el.toggleAttribute('inert', locked));
 
-export function openSheet(content, { label = 'Dialog', onClose } = {}) {
+export function openSheet(content, { label, onClose } = {}) {
   closeSheet(true);
-  const panel = h('div', { class: 'sheet__panel', role: 'dialog', 'aria-modal': 'true', 'aria-label': label, tabindex: '-1' },
+  const panel = h('div', { class: 'sheet__panel', role: 'dialog', 'aria-modal': 'true', 'aria-label': label || t('Dialog'), tabindex: '-1' },
     h('div', { class: 'sheet__grab', 'aria-hidden': 'true' }),
     h('div', { class: 'sheet__body' }, content));
   const back = h('div', { class: 'sheet__back', onclick: () => closeSheet() });
@@ -190,7 +198,7 @@ export function closeSheet(instant) {
 
 export const sheetHead = (title, sub) => h('div', { class: 'sheet__head' },
   h('div', null, h('h2', { class: 'h2' }, title), sub && h('p', { class: 'muted' }, sub)),
-  h('button', { class: 'iconbtn iconbtn--fog', type: 'button', 'aria-label': 'Schließen', onclick: () => closeSheet() }, icon('x', 20)));
+  h('button', { class: 'iconbtn iconbtn--fog', type: 'button', 'aria-label': t('Schließen'), onclick: () => closeSheet() }, icon('x', 20)));
 
 /* ---------- Kurzer Hinweis am unteren Rand ---------- */
 
@@ -204,24 +212,24 @@ export function toast(msg, { undo } = {}) {
   let since = 0;
   const hide = () => {
     clearTimeout(toastTimer);
-    t.classList.remove('is-in');
-    setTimeout(() => t.remove(), 220);
+    el.classList.remove('is-in');
+    setTimeout(() => el.remove(), 220);
   };
   const run = () => { since = Date.now(); clearTimeout(toastTimer); toastTimer = setTimeout(hide, left); };
   const pause = () => { clearTimeout(toastTimer); left = Math.max(1200, left - (Date.now() - since)); };
-  const t = h('div', { class: 'toast' + (undo ? ' toast--undo' : ''), role: 'status' },
+  const el = h('div', { class: 'toast' + (undo ? ' toast--undo' : ''), role: 'status' },
     h('span', { class: 'toast__msg' }, msg),
-    undo ? h('button', { class: 'toast__btn', type: 'button', onclick: () => { hide(); undo(); toast('Rückgängig gemacht.'); } }, icon('undo', 18), 'Rückgängig') : null);
+    undo ? h('button', { class: 'toast__btn', type: 'button', onclick: () => { hide(); undo(); toast(t('Rückgängig gemacht.')); } }, icon('undo', 18), t('Rückgängig')) : null);
   // Wer den Hinweis gelesen hat und weggeht, braucht ihn nicht mehr lange
   const resume = () => { left = Math.min(left, 1800); run(); };
   if (undo) {
-    t.addEventListener('pointerenter', pause);
-    t.addEventListener('pointerleave', resume);
-    t.addEventListener('focusin', pause);
-    t.addEventListener('focusout', resume);
+    el.addEventListener('pointerenter', pause);
+    el.addEventListener('pointerleave', resume);
+    el.addEventListener('focusin', pause);
+    el.addEventListener('focusout', resume);
   }
-  root.replaceChildren(t);
-  requestAnimationFrame(() => requestAnimationFrame(() => t.classList.add('is-in')));
+  root.replaceChildren(el);
+  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('is-in')));
   run();
 }
 
@@ -242,9 +250,9 @@ export function calendar({ year, month, onNav, cell }) {
     h('div', { class: 'cal__head' },
       h('div', { class: 'cal__month' }, D.monthLabel(year, month)),
       h('div', { class: 'cal__nav' },
-        h('button', { class: 'iconbtn iconbtn--fog', type: 'button', 'aria-label': 'Voriger Monat', onclick: () => onNav(-1) }, icon('left', 20)),
-        h('button', { class: 'iconbtn iconbtn--fog', type: 'button', 'aria-label': 'Nächster Monat', onclick: () => onNav(1) }, icon('right', 20)))),
-    h('div', { class: 'cal__wd', 'aria-hidden': 'true' }, D.WD.map(w => h('span', null, w))),
+        h('button', { class: 'iconbtn iconbtn--fog', type: 'button', 'aria-label': t('Voriger Monat'), onclick: () => onNav(-1) }, icon('left', 20)),
+        h('button', { class: 'iconbtn iconbtn--fog', type: 'button', 'aria-label': t('Nächster Monat'), onclick: () => onNav(1) }, icon('right', 20)))),
+    h('div', { class: 'cal__wd', 'aria-hidden': 'true' }, D.weekdays().map(w => h('span', null, w))),
     h('div', { class: 'cal__grid' }, D.monthGrid(year, month).map(d => cell(d, D.parse(d).getMonth() === month))));
 }
 

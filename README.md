@@ -26,7 +26,7 @@ Die Seite läuft über GitHub Pages: `https://patrickkies-web.github.io/friseur/
 
 **Salon**
 
-- **Echtbetrieb**: Warteliste als Chips, die mit der Restzeit die Farbe wechseln und sich aufklappen lassen; wer dran oder überfällig ist, bekommt einen abgesetzten Rand. Dazu die gerade aktiven Gäste mit Mitarbeiter, Aufrufen, Besuch bestätigen (gibt auf Wunsch den Stempel), nicht erschienen. Jede Person sieht ihren Tag als Zeitleiste und kann durch die Tage blättern.
+- **Echtbetrieb**: Oben „Im Salon" mit einer Spalte je Person im Team (am Handy untereinander, am Tablet nebeneinander). Darin steht, ob die Person bedient, frei ist, Pause oder Feierabend hat, darunter als Balken der Gast im Stuhl (mit „Fertig") und der nächste Gast mit Uhrzeit und Restzeit. Wer schon da ist, wird grün und rückt direkt unter den Gast im Stuhl. Antippen eines Balkens zeigt alle Möglichkeiten: Kümmern, Ist da, Nicht erschienen, War da, Absagen. Darunter „Später heute" mit allen weiteren Terminen, Erledigtes und die Uhr. Ein Tipp auf einen Namen zeigt den Tag der Person als Zeitleiste.
 - **Zentrale**: Team anlegen, Schichten auf Tage tippen, Arbeitszeit je Tag im Stundenraster malen (60, 30 oder 15 Minuten), krank melden.
 - **Kunden**: Alle Konten mit Besuchen, Abständen und Rhythmus. Zeigt, wer bald fällig oder überfällig ist.
 - **Angebot**: Eigene Kategorien, Leistungen, Preise und Kurzbeschreibungen. Änderungen stehen sofort auf der Kundenseite.
@@ -38,7 +38,9 @@ Die Seite läuft über GitHub Pages: `https://patrickkies-web.github.io/friseur/
 - Danach sieht sie nur noch den eigenen Gast, groß und mit großen Knöpfen, darunter wer danach kommt und den eigenen Tag als Zeitleiste.
 - Die PIN steht in der Zentrale bei der Person. In der Demo: Mira 1111, Jonas 2222, Leyla 3333, Tom 4444.
 
-Oben rechts wechselt man zwischen Kunde, Salon und Platz.
+Oben rechts wechselt man zwischen Kunde, Salon und Platz, daneben die Sprache.
+
+**Sprachen**: Deutsch, Englisch, Türkisch, Arabisch (von rechts nach links), Rumänisch, Bulgarisch, Polnisch, Russisch und Ukrainisch. Beim ersten Besuch gilt die Sprache des Geräts, die Wahl gilt danach für App und Willkommensseite. Die Beispielleistungen sind mit übersetzt; was der Salon selbst einträgt, steht so da, wie er es schreibt.
 
 **Weniger tippen**
 
@@ -49,9 +51,10 @@ Oben rechts wechselt man zwischen Kunde, Salon und Platz.
 - **Woche wiederholen** (Zentrale): Eine fertig geplante Woche gilt mit einem Tipp für die nächsten 2, 4, 8 oder 12 Wochen, auf Wunsch fürs ganze Team. Krankmeldungen bleiben stehen.
 - **Verschieben statt Anrufen** (Kundenseite): Kunden verschieben ihren Termin selbst. Der alte Termin bleibt, bis der neue sicher steht.
 - **Vorschlag für den nächsten Besuch** (Kundenseite): Wer regelmäßig kommt und gerade keinen Termin hat, bekommt den passenden Tag mit gleicher Leistung und gleicher Person vorgeschlagen.
-- **Nächsten aufrufen** erscheint nur, wenn ein Friseur frei ist und sein nächster Gast in spätestens 30 Minuten kommt. Auf „Mein Platz" gibt es den großen Aufruf-Knopf ebenso erst dann.
+- **Ankommen**: Nach dem Buchen steht in der Bestätigung, dass man sich im Laden meldet. Am Tag des Termins hat die Karte des Kunden ab einer Stunde vorher den Knopf „Ich bin da". Im Salon geht es über „Gast ist da": Namen tippen, antippen, fertig. Der Gast wird bei seiner Person grün und steht direkt unter dem, der gerade im Stuhl sitzt. „Fertig und Nächster" nimmt dann genau ihn dran, mit einem Tipp und ohne Scrollen. Ist die eigene Person noch beschäftigt und eine Kollegin frei, bietet der Balken „Jonas ist frei und übernimmt" an.
+- **Regeln dahinter**: Ein Termin heute ist entweder wartend, da, im Stuhl oder erledigt. Wer da ist, steht bei seiner Person vorn; wer schon im Stuhl saß, gilt als da; wer da ist, bekommt kein „Nicht erschienen" (erst „Doch nicht da") und wird nicht von selbst als „war da" bestätigt, solange er wartet. Nicht erschienen und Absagen nehmen „da" wieder weg.
 
-**Ruhig bedienen**: Was man im Salon tut (aufrufen, bestätigen, nicht erschienen, absagen, löschen, zurücksetzen), passiert sofort und lässt sich im Hinweis darunter mit „Rückgängig" zurücknehmen. Es gibt deshalb keine „Wirklich?"-Fragen. Änderungen gleiten über, statt zu springen: Ein aufgerufener Gast wandert aus der Warteliste nach „Gerade aktiv", ein bestätigter weiter nach „Erledigt". Dialoge lassen sich auf dem Handy nach unten wegziehen. Wer weniger Bewegung eingestellt hat, bekommt die Änderungen ohne Animation.
+**Ruhig bedienen**: Was man im Salon tut (aufrufen, ist da, bestätigen, nicht erschienen, absagen, löschen, zurücksetzen), passiert sofort und lässt sich im Hinweis darunter mit „Rückgängig" zurücknehmen. Es gibt deshalb keine „Wirklich?"-Fragen. Änderungen gleiten über, statt zu springen: Ein aufgerufener Gast wandert in der Spalte seiner Person nach oben, ein bestätigter weiter nach „Erledigt". Dialoge lassen sich auf dem Handy nach unten wegziehen. Wer weniger Bewegung eingestellt hat, bekommt die Änderungen ohne Animation.
 
 ## Starten
 
@@ -81,12 +84,18 @@ js/config.js        Salon: Name, Öffnungszeiten, Stempelkarte, Startwerte fürs
 js/store.js         Daten, Regeln (freie Termine, Stempel, Rhythmus) und Beispieldaten
 js/dates.js         Datum und Uhrzeit
 js/ui.js            Bausteine: Elemente, Symbole, Dialog, Kalender
-js/live.js          Gemeinsames für Echtbetrieb und Mein Platz: Aktionen, Termin-Blatt, Zeitleiste
+js/live.js          Gemeinsames für Echtbetrieb und Mein Platz: Zustände eines Termins, Aktionen, Ankommen, Zeitleiste
+js/i18n.js          Sprachen: t() und tn() holen Übersetzungen, Richtung für Arabisch
+js/lang/            je Sprache eine Datei, erzeugt aus tools/texte.mjs
+tools/texte/        alle Übersetzungen, je Zeile Deutsch und acht Sprachen
+tools/sprachen.mjs  erzeugt js/lang/ und meldet fehlende Übersetzungen
 js/app.js           Bereiche und Navigation
 js/views/           je Bereich eine Datei
 ```
 
 Für einen neuen Salon ändert man `js/config.js` und `css/theme.css`. Den Rest teilen sich alle Salons.
+
+**Neue Texte übersetzen**: Im Code stehen Texte auf Deutsch in `t('…')`. Neue Texte in `tools/texte/` mit den acht Übersetzungen eintragen und `node tools/sprachen.mjs` ausführen. Das Skript schreibt `js/lang/` neu und meldet, was fehlt oder wo ein Platzhalter wie `{name}` nicht passt.
 
 ## Demo-Uhr
 

@@ -1,8 +1,9 @@
 // Datums- und Zeithelfer. Tage sind Texte im Format JJJJ-MM-TT, Uhrzeiten Minuten ab Mitternacht.
+// Namen von Tagen und Monaten kommen vom Browser in der gewählten Sprache.
+
+import { t, tn, lang, locale } from './i18n.js';
 
 const pad = n => String(n).padStart(2, '0');
-
-export const WD = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 
 export const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
@@ -51,59 +52,66 @@ export function shiftMonth(year, month, delta) {
   return { y: d.getFullYear(), m: d.getMonth() };
 }
 
-export const WD_LONG = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
+/* ---------- Namen in der gewählten Sprache. Formate werden je Sprache einmal gebaut. ---------- */
 
-const fMonth = new Intl.DateTimeFormat('de-DE', { month: 'long', year: 'numeric' });
-const fLong = new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
-const fMid = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
-
-export const monthLabel = (y, m) => fMonth.format(new Date(y, m, 1, 12));
-export const longDate = s => fLong.format(parse(s));
-export const fullDate = s => fMid.format(parse(s));
-
-// „Di, 1. Dezember"
-const fDayMonth = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'long' });
-export const midDate = s => `${WD[dow(s)]}, ${fDayMonth.format(parse(s))}`;
-
-// „Mi, 2.12."
-export function shortDate(s) {
-  const d = parse(s);
-  return `${WD[dow(s)]}, ${d.getDate()}.${d.getMonth() + 1}.`;
+const cache = new Map();
+function fmt(opts) {
+  const k = locale() + JSON.stringify(opts);
+  if (!cache.has(k)) cache.set(k, new Intl.DateTimeFormat(locale(), opts));
+  return cache.get(k);
 }
+const MONDAY = new Date(2024, 0, 1, 12); // ein Montag
+const dayN = i => new Date(MONDAY.getTime() + i * 86400000);
+
+// Kurze Wochentage, Montag zuerst: „Mo", „Mon", „пн". Arabisch nur mit dem Anfangsbuchstaben, sonst passt es nicht in die Kästchen.
+const WD_DE = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+export const wd = i => (lang() === 'de' ? WD_DE[i]
+  : fmt({ weekday: lang() === 'ar' ? 'narrow' : 'short' }).format(dayN(i)).replace(/\.$/, ''));
+export const wdLong = i => fmt({ weekday: 'long' }).format(dayN(i));
+export const weekdays = () => [0, 1, 2, 3, 4, 5, 6].map(wd);
+
+export const monthLabel = (y, m) => fmt({ month: 'long', year: 'numeric' }).format(new Date(y, m, 1, 12));
+export const longDate = s => fmt({ weekday: 'long', day: 'numeric', month: 'long' }).format(parse(s));
+export const fullDate = s => fmt({ day: 'numeric', month: 'long', year: 'numeric' }).format(parse(s));
+// „Di, 1. Dezember"
+export const midDate = s => `${wd(dow(s))}, ${fmt({ day: 'numeric', month: 'long' }).format(parse(s))}`;
+// „Mi, 2.12."
+export const shortDate = s => `${wd(dow(s))}, ${fmt({ day: 'numeric', month: 'numeric' }).format(parse(s))}`;
+// „2.12." ohne Wochentag
+export const dayMonth = s => fmt({ day: 'numeric', month: 'numeric' }).format(parse(s));
 
 // „heute", „morgen" oder kurzes Datum
 export function relDay(s) {
   const n = diffDays(today(), s);
-  return n === 0 ? 'heute' : n === 1 ? 'morgen' : shortDate(s);
+  return n === 0 ? t('heute') : n === 1 ? t('morgen') : shortDate(s);
 }
 
 export const time = min => `${Math.floor(min / 60)}:${pad(min % 60)}`;
 
-export const span = ([a, b]) => `${time(a)} bis ${time(b)}`;
+// „9:00 bis 14:00"
+export const span = ([a, b]) => t('{von} bis {bis}', { von: time(a), bis: time(b) });
 
+const num1 = x => new Intl.NumberFormat(locale(), { maximumFractionDigits: 2 }).format(x);
 // 510 Minuten werden „8,5 h"
-export const hoursLabel = min => `${String(Math.round(min / 15) / 4).replace('.', ',')} h`;
+export const hoursLabel = min => t('{n} h', { n: num1(Math.round(min / 15) / 4) });
 
 // „etwa alle 4 Wochen" oder „etwa alle 10 Tage"
 export function everyLabel(days) {
-  if (days >= 14) {
-    const w = Math.round(days / 7);
-    return `etwa alle ${w} Wochen`;
-  }
-  return `etwa alle ${days} Tage`;
+  if (days >= 14) return tn(Math.round(days / 7), 'etwa jede Woche', 'etwa alle {n} Wochen');
+  return tn(days, 'etwa jeden Tag', 'etwa alle {n} Tage');
 }
 
 // „vor 3 Wochen", „vor 5 Tagen", „heute"
 export function agoLabel(days) {
-  if (days <= 0) return 'heute';
-  if (days === 1) return 'gestern';
-  if (days < 14) return `vor ${days} Tagen`;
-  return `vor ${Math.round(days / 7)} Wochen`;
+  if (days <= 0) return t('heute');
+  if (days === 1) return t('gestern');
+  if (days < 14) return tn(days, 'vor {n} Tag', 'vor {n} Tagen');
+  return tn(Math.round(days / 7), 'vor {n} Woche', 'vor {n} Wochen');
 }
 
 export function inLabel(days) {
-  if (days === 0) return 'heute';
-  if (days === 1) return 'morgen';
-  if (days < 14) return `in ${days} Tagen`;
-  return `in ${Math.round(days / 7)} Wochen`;
+  if (days === 0) return t('heute');
+  if (days === 1) return t('morgen');
+  if (days < 14) return tn(days, 'in {n} Tag', 'in {n} Tagen');
+  return tn(Math.round(days / 7), 'in {n} Woche', 'in {n} Wochen');
 }

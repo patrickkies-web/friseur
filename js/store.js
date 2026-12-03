@@ -61,9 +61,15 @@ window.addEventListener('storage', e => {
   if (e.key !== KEY || !e.newValue || !state) return;
   let next;
   try { next = JSON.parse(e.newValue); } catch { return; }
-  const before = new Map(state.appts.map(a => [a.id, a.status]));
-  // Was von selbst bestätigt wurde, ist keine Meldung wert
-  const changes = next.appts.filter(a => before.get(a.id) !== a.status && !a.auto).map(a => ({ a, from: before.get(a.id) || null }));
+  const before = new Map(state.appts.map(a => [a.id, a]));
+  // Was von selbst bestätigt wurde, ist keine Meldung wert. Ankommen zählt als Änderung, auch wenn der Stand gleich bleibt.
+  const changes = next.appts.filter(a => {
+    const b = before.get(a.id);
+    return !a.auto && (!b || b.status !== a.status || !!b.here !== !!a.here);
+  }).map(a => {
+    const b = before.get(a.id);
+    return { a, from: b?.status || null, arrived: !!a.here && !b?.here && a.status === 'booked', left: !a.here && !!b?.here && a.status === 'booked' };
+  });
   state = next;
   index = null;
   subs.forEach(fn => fn());
@@ -374,9 +380,49 @@ function apply(a, status, { stamp = true } = {}) {
     if (a.free && lost(status) && !lost(a.status)) c.vouchers++;
     if (a.free && !lost(status) && lost(a.status)) { if (c.vouchers > 0) c.vouchers--; else a.free = false; }
   }
+  // Wer im Stuhl sitzt, ist da. Wer nicht kommt oder absagt, ist nicht da. Wer aus dem Stuhl zurück in die Warteliste geht, bleibt da.
+  if (status === 'active') a.here = a.here ?? now();
+  else if (lost(status) || (status === 'booked' && a.status !== 'active')) delete a.here;
   a.status = status;
   a.changed = Date.now();
   return result;
+}
+
+/* ---------- Ankommen ---------- */
+
+// Ein Gast mit Termin betritt den Laden: Jemand im Team tippt seinen Namen an (oder er selbst in seiner Karte).
+// Der Termin bleibt in der Warteliste, rückt aber bei seiner Person nach vorn und wird grün.
+export function markHere(id, on = true) {
+  const a = state.appts.find(x => x.id === id);
+  if (!a || a.status !== 'booked' || a.date !== D.today() || !!a.here === on) return false;
+  if (on) a.here = now(); else delete a.here;
+  a.changed = Date.now();
+  commit();
+  return true;
+}
+
+// Hat jemand jetzt sofort Zeit für einen Termin dieser Länge? Er muss gerade Schicht haben,
+// darf niemanden im Stuhl haben und keinen anderen Termin, der in diese Zeit fällt.
+export function freeNow(staffId, dur, ignoreId) {
+  const t = D.today();
+  const m = now();
+  const p = dayPlan(staffId, t);
+  if (!p || p.sick || !p.r.some(([rs, re]) => rs <= m && m < re)) return false;
+  return !byDate(t).some(b => b.staffId === staffId && b.id !== ignoreId
+    && (b.status === 'active' || (b.status === 'booked' && (b.here || (b.start < m + dur && b.start + b.dur > m)))));
+}
+
+// Eine Kollegin, ein Kollege übernimmt einen Gast, der schon da ist, und fängt gleich an.
+export function takeOver(id, staffId) {
+  const a = state.appts.find(x => x.id === id);
+  if (!a || a.status !== 'booked' || a.staffId === staffId) return false;
+  a.movedFrom = a.staffId;
+  a.staffId = staffId;
+  // Der Termin findet jetzt statt: Im Plan der Kollegin steht er ab sofort, bei der alten Person wird die Zeit frei.
+  a.start = now();
+  apply(a, 'active');
+  commit();
+  return true;
 }
 
 /* ---------- Krank: Termine an Kollegen geben ---------- */
@@ -408,6 +454,7 @@ export const setting = key => state.settings?.[key];
 export function setSetting(key, value) { state.settings = { ...state.settings, [key]: value }; commit(); }
 
 // Ist ein Termin vorbei, gilt er als erschienen, mit Stempel. Getippt wird nur noch, wenn jemand nicht kommt.
+// Ausnahme: Wer als „ist da“ markiert ist und noch wartet, bleibt offen, bis jemand sich um ihn kümmert.
 // Wartende Termine nach ihrem geplanten Ende, laufende 30 Minuten danach (falls es länger dauert), frühere Tage ganz.
 function confirmDue() {
   if (state.settings?.autoConfirm === false) return 0;
@@ -417,6 +464,8 @@ function confirmDue() {
   for (const a of state.appts) {
     if ((a.status !== 'booked' && a.status !== 'active') || a.date > t) continue;
     if (a.date === t && a.start + a.dur + (a.status === 'active' ? 30 : 0) > m) continue;
+    // Wer im Laden sitzt und noch wartet, war nicht schon da: Das entscheidet das Team, nicht die Uhr.
+    if (a.date === t && a.status === 'booked' && a.here) continue;
     apply(a, 'done', { stamp: true });
     a.auto = true;
     n++;
@@ -550,6 +599,9 @@ function seed() {
   // Mehmet hat neun Stempel und sitzt gerade im Stuhl: Bestätigen füllt seine Karte.
   const current = todays[doneN];
   if (current) Object.assign(current, { name: customers[1].name, customerId: customers[1].id, status: 'active' });
+  // Der nächste Gast derselben Person ist schon da und wartet: „Fertig und Nächster" nimmt ihn mit einem Tipp dran.
+  const waitingNext = current && todays.find(a => a.staffId === current.staffId && a.start > current.start && a.status === 'booked');
+  if (waitingNext) waitingNext.here = current.start + 5;
   // Paul hat schon wieder gebucht.
   const later = appts.find(a => a.date > D.addDays(t, 8) && a.status === 'booked' && !a.customerId);
   if (later) Object.assign(later, { name: customers[5].name, customerId: customers[5].id });

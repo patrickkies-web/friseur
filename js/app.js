@@ -2,7 +2,9 @@
 
 import * as store from './store.js';
 import { CONFIG } from './config.js';
-import { h, icon, seg, closeSheet, toast } from './ui.js';
+import { h, icon, seg, closeSheet, toast, openSheet, sheetHead } from './ui.js';
+import * as i18n from './i18n.js';
+import { t } from './i18n.js';
 import * as Start from './views/start.js';
 import * as Termin from './views/termin.js';
 import * as Preise from './views/preise.js';
@@ -16,16 +18,16 @@ import * as Platz from './views/platz.js';
 
 // Der Name hinter dem # in der Adresse wählt den Bereich.
 const ROUTES = {
-  start: { side: 'kunde', label: 'Start', icon: 'home', view: Start },
-  termin: { side: 'kunde', label: 'Termin', icon: 'calendar', view: Termin },
-  preise: { side: 'kunde', label: 'Preise', icon: 'list', view: Preise },
-  karte: { side: 'kunde', label: 'Karte', icon: 'card', view: Karte },
-  echtbetrieb: { side: 'salon', label: 'Echtbetrieb', icon: 'live', view: Echtbetrieb },
-  zentrale: { side: 'salon', label: 'Zentrale', icon: 'grid', view: Zentrale },
-  kunden: { side: 'salon', label: 'Kunden', icon: 'users', view: Kunden },
-  angebot: { side: 'salon', label: 'Angebot', icon: 'scissors', view: Angebot },
-  analyse: { side: 'salon', label: 'Analyse', icon: 'chart', view: Analyse },
-  platz: { side: 'platz', label: 'Mein Platz', icon: 'user', view: Platz },
+  start: { side: 'kunde', label: () => t('Start'), icon: 'home', view: Start },
+  termin: { side: 'kunde', label: () => t('Termin'), icon: 'calendar', view: Termin },
+  preise: { side: 'kunde', label: () => t('Preise'), icon: 'list', view: Preise },
+  karte: { side: 'kunde', label: () => t('Karte'), icon: 'card', view: Karte },
+  echtbetrieb: { side: 'salon', label: () => t('Echtbetrieb'), icon: 'live', view: Echtbetrieb },
+  zentrale: { side: 'salon', label: () => t('Zentrale'), icon: 'grid', view: Zentrale },
+  kunden: { side: 'salon', label: () => t('Kunden'), icon: 'users', view: Kunden },
+  angebot: { side: 'salon', label: () => t('Angebot'), icon: 'scissors', view: Angebot },
+  analyse: { side: 'salon', label: () => t('Analyse'), icon: 'chart', view: Analyse },
+  platz: { side: 'platz', label: () => t('Mein Platz'), icon: 'user', view: Platz },
 };
 const last = { kunde: 'start', salon: 'echtbetrieb', platz: 'platz' };
 
@@ -112,13 +114,44 @@ function render() {
 
 function chrome(name, route) {
   document.documentElement.dataset.side = route.side;
-  side.replaceChildren(seg(
-    [{ value: 'kunde', label: 'Kunde' }, { value: 'salon', label: 'Salon' }, { value: 'platz', label: 'Platz' }],
-    route.side, s => ctx.go(last[s]), 'Ansicht wechseln'));
+  side.replaceChildren(
+    seg([{ value: 'kunde', label: t('Kunde') }, { value: 'salon', label: t('Salon') }, { value: 'platz', label: t('Platz') }],
+      route.side, s => ctx.go(last[s]), t('Ansicht wechseln')),
+    langButton());
+  dock.setAttribute('aria-label', t('Bereiche'));
   dock.replaceChildren(...Object.entries(ROUTES)
     .filter(([, r]) => r.side === route.side)
     .map(([key, r]) => h('a', { class: 'dock__item', href: '#' + key, 'aria-current': key === name ? 'page' : null },
-      icon(r.icon, 22), h('span', null, r.label))));
+      icon(r.icon, 22), h('span', null, r.label()))));
+}
+
+/* ---------- Sprache ---------- */
+
+// Kleiner Knopf oben rechts mit dem Kürzel der Sprache. Die Wahl gilt für App und Willkommensseite.
+function langButton() {
+  return h('button', { class: 'langbtn', type: 'button', 'aria-label': t('Sprache wählen'), onclick: langSheet },
+    icon('globe', 18), h('span', null, i18n.lang().toUpperCase()));
+}
+
+export function langSheet() {
+  openSheet(h('div', { class: 'form' },
+    sheetHead(t('Sprache'), null),
+    h('div', { class: 'langs' }, i18n.LANGS.map(l => h('button', {
+      class: 'choice', type: 'button', lang: l.code, dir: l.rtl ? 'rtl' : 'ltr', 'aria-pressed': String(l.code === i18n.lang()),
+      onclick: async () => {
+        closeSheet(true);
+        await i18n.use(l.code);
+        applyTexts();
+        render();
+      },
+    }, h('strong', { class: 'row__main' }, l.name), h('span', { class: 'langs__code' }, l.code.toUpperCase()))))),
+  { label: t('Sprache') });
+}
+
+// Feste Texte in app.html
+function applyTexts() {
+  document.title = t('Termin buchen bei {salon}', { salon: CONFIG.salon.name });
+  document.querySelector('.brand')?.setAttribute('aria-label', t('Zur Willkommensseite'));
 }
 
 // Von der Willkommensseite kommen Links wie app.html?leistung=herren&tag=2026-12-03&zeit=780#termin.
@@ -137,20 +170,25 @@ function fromQuery() {
   } catch { /* ohne Zusatz geht es einfach beim ersten Schritt los */ }
 }
 
+await i18n.init();
 document.getElementById('brand-name').textContent = CONFIG.salon.short;
-document.title = `Termin buchen bei ${CONFIG.salon.name}`;
+applyTexts();
 store.init();
 fromQuery();
 store.subscribe(() => update(true));
 
 // Was ein anderes Fenster geändert hat, kurz melden: wer, bei wem, was
 store.onRemote(changes => {
-  const { a, from } = changes[0];
+  const { a, from, arrived, left } = changes[0];
   const p = store.staffById(a.staffId);
-  const who = p ? `${p.name.split(' ')[0]}: ` : '';
-  const what = { active: 'ist jetzt dran', done: 'war da', noshow: 'nicht erschienen', cancelled: 'abgesagt', booked: from ? 'wartet wieder' : 'neu eingetragen' }[a.status] || 'geändert';
-  const more = changes.length > 1 ? ` (und ${changes.length - 1} weitere Änderung${changes.length > 2 ? 'en' : ''})` : '';
-  toast(`${who}${a.name} ${what}${more}`);
+  const vars = { name: a.name, person: p ? p.name.split(' ')[0] : '' };
+  const what = arrived ? (p ? t('{name} ist da, Termin bei {person}.', vars) : t('{name} ist da.', vars))
+    : left ? t('{name} ist doch nicht da.', vars)
+      : { active: t('{name} ist jetzt dran.', vars), done: t('{name} war da.', vars), noshow: t('{name} ist nicht erschienen.', vars), cancelled: t('{name} hat abgesagt.', vars),
+        booked: from ? t('{name} wartet wieder.', vars) : t('{name} hat neu gebucht.', vars) }[a.status] || t('{name}: Termin geändert.', vars);
+  const more = changes.length > 1 ? ' ' + i18n.tn(changes.length - 1, '(und {n} weitere Änderung)', '(und {n} weitere Änderungen)') : '';
+  // Wer es betrifft, steht vorn: „Tom: Mehmet Yıldız war da."
+  toast((p && !arrived ? `${vars.person}: ` : '') + what + more);
 });
 window.addEventListener('hashchange', () => update(false));
 render();

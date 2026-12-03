@@ -3,17 +3,18 @@
 import { CONFIG } from '../config.js';
 import * as store from '../store.js';
 import * as D from '../dates.js';
-import { h, put, avatar, seg, pageHead, plural } from '../ui.js';
+import { t, tn, tc, locale } from '../i18n.js';
+import { h, put, avatar, seg, pageHead } from '../ui.js';
 
 const ui = { range: 'woche' };
 const COUNTS = new Set(['booked', 'active', 'done']);
-const money = n => `${new Intl.NumberFormat('de-DE').format(Math.round(n))} €`;
+const money = n => new Intl.NumberFormat(locale(), { style: 'currency', currency: 'EUR', currencyDisplay: 'narrowSymbol', maximumFractionDigits: 0 }).format(Math.round(n));
 
 function period() {
-  const t = D.today();
-  if (ui.range === 'zurueck') return { from: D.addDays(t, -27), n: 28, label: 'Letzte 4 Wochen' };
-  if (ui.range === 'voraus') return { from: t, n: 28, label: 'Nächste 4 Wochen' };
-  return { from: D.weekStart(t), n: 7, label: 'Diese Woche' };
+  const today = D.today();
+  if (ui.range === 'zurueck') return { from: D.addDays(today, -27), n: 28, label: t('Letzte 4 Wochen') };
+  if (ui.range === 'voraus') return { from: today, n: 28, label: t('Nächste 4 Wochen') };
+  return { from: D.weekStart(today), n: 7, label: t('Diese Woche') };
 }
 
 function collect({ from, n }) {
@@ -96,72 +97,74 @@ function columns(items, initial) {
 }
 
 const tableView = (head, rows) => h('details', { class: 'tableview' },
-  h('summary', null, 'Als Tabelle zeigen'),
+  h('summary', null, t('Als Tabelle zeigen')),
   h('div', { class: 'tableview__scroll' }, h('table', null,
     h('thead', null, h('tr', null, head.map(x => h('th', { scope: 'col' }, x)))),
     h('tbody', null, rows.map(r => h('tr', null, r.map((x, i) => h(i ? 'td' : 'th', i ? { class: 'num' } : { scope: 'row' }, x))))))));
+
+const hourSpan = hr => t('{von} bis {bis} Uhr', { von: hr, bis: hr + 1 });
 
 /* ---------- Ansicht ---------- */
 
 export function render(root, ctx) {
   const per = period();
   const { days, byHour, services, staff, tot } = collect(per);
-  const t = D.today();
+  const today = D.today();
   const util = tot.planned ? Math.round(tot.booked / tot.planned * 100) : 0;
   const seen = tot.done + tot.noshow;
   const peak = byHour.reduce((a, b) => (b.count > a.count ? b : a), byHour[0]);
-  const todayRow = days.find(d => d.date === t);
+  const todayRow = days.find(d => d.date === today);
   const dense = days.length > 10;
-  const staffText = d => `${D.shortDate(d.date)}: ${d.present.length ? `${d.present.length} im Haus (${d.present.join(', ')})` : 'niemand eingeplant'}${d.sick.length ? `, krank: ${d.sick.join(', ')}` : ''}`;
+  const staffText = d => `${D.shortDate(d.date)}: ${d.present.length ? t('{n} im Haus ({namen})', { n: d.present.length, namen: d.present.join(', ') }) : t('niemand eingeplant')}${d.sick.length ? ', ' + t('krank: {namen}', { namen: d.sick.join(', ') }) : ''}`;
   const maxSvc = Math.max(1, ...services.map(x => x[1]));
 
   const tile = (label, value, sub) => h('div', { class: 'card stat' }, h('span', { class: 'muted' }, label), h('strong', { class: 'stat__value' }, value), h('span', { class: 'muted' }, sub));
 
-  put(root, 
-    pageHead('Analyse', 'Zahlen aus Dienstplan und Terminen.'),
+  put(root,
+    pageHead(t('Analyse'), t('Zahlen aus Dienstplan und Terminen.')),
     h('div', { class: 'toolbar' }, seg(
-      [{ value: 'woche', label: 'Woche' }, { value: 'zurueck', label: 'Letzte 4 Wochen' }, { value: 'voraus', label: 'Nächste 4 Wochen' }],
-      ui.range, v => { ui.range = v; ctx.rerender(); }, 'Zeitraum')),
+      [{ value: 'woche', label: t('Woche') }, { value: 'zurueck', label: t('Letzte 4 Wochen') }, { value: 'voraus', label: t('Nächste 4 Wochen') }],
+      ui.range, v => { ui.range = v; ctx.rerender(); }, t('Zeitraum'))),
 
     h('div', { class: 'stats' },
-      tile('Termine', tot.count, `${D.shortDate(per.from)} bis ${D.shortDate(D.addDays(per.from, per.n - 1))}`),
-      tile('Umsatz laut Buchungen', money(tot.revenue), tot.count ? `im Schnitt ${money(tot.revenue / tot.count)} je Termin` : 'noch keine Termine'),
-      tile('Auslastung', `${util} %`, `${D.hoursLabel(tot.booked)} gebucht von ${D.hoursLabel(tot.planned)} geplant`),
-      tile('Nicht erschienen', tot.noshow, seen ? `${Math.round(tot.noshow / seen * 100)} % der abgeschlossenen Termine` : 'noch nichts abgeschlossen')),
+      tile(t('Termine'), tot.count, t('{von} bis {bis}', { von: D.shortDate(per.from), bis: D.shortDate(D.addDays(per.from, per.n - 1)) })),
+      tile(t('Umsatz laut Buchungen'), money(tot.revenue), tot.count ? t('im Schnitt {betrag} je Termin', { betrag: money(tot.revenue / tot.count) }) : t('noch keine Termine')),
+      tile(t('Auslastung'), `${util} %`, t('{gebucht} gebucht von {geplant} geplant', { gebucht: D.hoursLabel(tot.booked), geplant: D.hoursLabel(tot.planned) })),
+      tile(t('Nicht erschienen'), tot.noshow, seen ? t('{n} % der abgeschlossenen Termine', { n: Math.round(tot.noshow / seen * 100) }) : t('noch nichts abgeschlossen'))),
 
     h('section', { class: 'card' },
-      h('div', { class: 'card__head' }, h('h2', { class: 'h2' }, 'Termine je Stunde'), h('p', { class: 'muted' }, `${per.label}, gezählt nach Beginn des Termins`)),
+      h('div', { class: 'card__head' }, h('h2', { class: 'h2' }, t('Termine je Stunde')), h('p', { class: 'muted' }, t('{zeitraum}, gezählt nach Beginn des Termins', { zeitraum: per.label }))),
       columns(byHour.map(x => ({
         x: x.hour, mark: peak.count > 0 && x.hour === peak.hour,
-        text: `${x.hour} bis ${x.hour + 1} Uhr: ${plural(x.count, 'Termin', 'Termine')}`,
+        text: `${hourSpan(x.hour)}: ${tn(x.count, '{n} Termin', '{n} Termine')}`,
         segs: [{ v: x.count }],
-      })), peak.count ? `Am meisten los ist zwischen ${peak.hour} und ${peak.hour + 1} Uhr: ${plural(peak.count, 'Termin', 'Termine')}.` : 'In diesem Zeitraum gibt es noch keine Termine.'),
-      tableView(['Uhrzeit', 'Termine'], byHour.map(x => [`${x.hour} bis ${x.hour + 1} Uhr`, x.count]))),
+      })), peak.count ? t('Am meisten los ist {zeit}: {anzahl}.', { zeit: hourSpan(peak.hour), anzahl: tn(peak.count, '{n} Termin', '{n} Termine') }) : t('In diesem Zeitraum gibt es noch keine Termine.')),
+      tableView([t('Uhrzeit'), t('Termine')], byHour.map(x => [hourSpan(x.hour), x.count]))),
 
     h('section', { class: 'card' },
-      h('div', { class: 'card__head' }, h('h2', { class: 'h2' }, 'Besetzung je Tag'), h('p', { class: 'muted' }, 'Wie viele aus dem Team eingeplant sind')),
-      h('div', { class: 'legendrow' }, h('span', null, h('i', { class: 'key' }), 'im Haus'), h('span', null, h('i', { class: 'key key--sick' }), 'krank gemeldet')),
+      h('div', { class: 'card__head' }, h('h2', { class: 'h2' }, t('Besetzung je Tag')), h('p', { class: 'muted' }, t('Wie viele aus dem Team eingeplant sind'))),
+      h('div', { class: 'legendrow' }, h('span', null, h('i', { class: 'key' }), t('im Haus')), h('span', null, h('i', { class: 'key key--sick' }), t('krank gemeldet'))),
       columns(days.map(d => ({
-        x: dense ? (D.dow(d.date) === 0 ? `${D.parse(d.date).getDate()}.${D.parse(d.date).getMonth() + 1}.` : '') : D.WD[D.dow(d.date)],
-        mark: d.date === t, text: staffText(d),
+        x: dense ? (D.dow(d.date) === 0 ? D.dayMonth(d.date) : '') : D.wd(D.dow(d.date)),
+        mark: d.date === today, text: staffText(d),
         segs: [{ v: d.present.length }, { v: d.sick.length, cls: 'chart__bar--sick' }],
-      })), todayRow ? `Heute, ${staffText(todayRow)}` : 'Tipp auf eine Säule, um zu sehen, wer da ist.'),
-      tableView(['Tag', 'Im Haus', 'Krank', 'Termine'], days.map(d => [D.shortDate(d.date), d.present.length, d.sick.length, d.count]))),
+      })), todayRow ? `${t('Heute')}, ${staffText(todayRow)}` : t('Tipp auf eine Säule, um zu sehen, wer da ist.')),
+      tableView([t('Tag'), t('Im Haus'), t('Krank'), t('Termine')], days.map(d => [D.shortDate(d.date), d.present.length, d.sick.length, d.count]))),
 
     h('section', { class: 'card' },
-      h('div', { class: 'card__head' }, h('h2', { class: 'h2' }, 'Auslastung im Team'), h('p', { class: 'muted' }, 'Gebuchte Zeit im Verhältnis zur geplanten Arbeitszeit')),
+      h('div', { class: 'card__head' }, h('h2', { class: 'h2' }, t('Auslastung im Team')), h('p', { class: 'muted' }, t('Gebuchte Zeit im Verhältnis zur geplanten Arbeitszeit'))),
       h('div', { class: 'rows' }, staff.map(({ p, planned, booked, sick, count }) => {
         const pct = planned ? Math.min(100, Math.round(booked / planned * 100)) : 0;
         return h('div', { class: 'row meterrow' }, avatar(p, 40),
           h('div', { class: 'row__main' },
-            h('div', { class: 'meterrow__top' }, h('strong', null, p.name), h('strong', { class: 'num' }, planned ? `${pct} %` : 'frei')),
-            h('div', { class: 'meter', style: { '--c': p.color }, role: 'img', 'aria-label': `${pct} Prozent ausgelastet` }, h('i', { style: { width: pct + '%' } })),
-            h('span', { class: 'muted num' }, `${plural(count, 'Termin', 'Termine')}, ${D.hoursLabel(booked)} von ${D.hoursLabel(planned)}${sick ? `, ${plural(sick, 'Tag', 'Tage')} krank` : ''}`)));
+            h('div', { class: 'meterrow__top' }, h('strong', null, p.name), h('strong', { class: 'num' }, planned ? `${pct} %` : t('frei'))),
+            h('div', { class: 'meter', style: { '--c': p.color }, role: 'img', 'aria-label': t('{n} Prozent ausgelastet', { n: pct }) }, h('i', { style: { width: pct + '%' } })),
+            h('span', { class: 'muted num' }, `${tn(count, '{n} Termin', '{n} Termine')}, ${t('{gebucht} von {geplant}', { gebucht: D.hoursLabel(booked), geplant: D.hoursLabel(planned) })}${sick ? ', ' + tn(sick, '{n} Tag krank', '{n} Tage krank') : ''}`)));
       }))),
 
     h('section', { class: 'card' },
-      h('div', { class: 'card__head' }, h('h2', { class: 'h2' }, 'Am häufigsten gebucht'), h('p', { class: 'muted' }, per.label)),
+      h('div', { class: 'card__head' }, h('h2', { class: 'h2' }, t('Am häufigsten gebucht')), h('p', { class: 'muted' }, per.label)),
       services.length ? h('div', { class: 'rows' }, services.map(([label, count]) => h('div', { class: 'row barrow' },
-        h('div', { class: 'row__main' }, h('strong', null, label), h('div', { class: 'hbar' }, h('i', { style: { width: `${count / maxSvc * 100}%` } }))),
-        h('strong', { class: 'num' }, count)))) : h('p', { class: 'empty' }, 'In diesem Zeitraum gibt es noch keine Termine.')));
+        h('div', { class: 'row__main' }, h('strong', null, tc(label)), h('div', { class: 'hbar' }, h('i', { style: { width: `${count / maxSvc * 100}%` } }))),
+        h('strong', { class: 'num' }, count)))) : h('p', { class: 'empty' }, t('In diesem Zeitraum gibt es noch keine Termine.'))));
 }
