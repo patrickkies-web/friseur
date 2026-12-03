@@ -1,80 +1,19 @@
 // Echtbetrieb: wer kommt als Nächstes, wer ist gerade dran, wer ist im Haus.
 // Darunter der eigene Tag je Person als Zeitleiste, mit Tageswechsel.
 
-import { CONFIG } from '../config.js';
 import * as store from '../store.js';
 import * as D from '../dates.js';
 import { h, put, icon, avatar, pageHead, toast, openSheet, swapSheet, closeSheet, sheetHead } from '../ui.js';
+import { firstName, call, noShow, nextUp, urgency, stampLine, nowActions, actionSheet, dayTimeline } from '../live.js';
 
-// open: aufgeklappter Chip. cal: Person, deren Kalender offen ist. calDir/calNew: nur für die Bewegung beim Wechsel.
-// stamp[terminId] === false: ohne Stempel bestätigen.
-const ui = { open: null, showAll: false, allClosed: false, cal: null, calDate: null, calDir: 0, calNew: false, stamp: {} };
+// open: aufgeklappter Chip. cal: Person, deren Kalender offen ist.
+const ui = { open: null, showAll: false, allClosed: false, cal: null };
+const cal = { date: null, dir: 0, fresh: false };
 
 const QUEUE_SHORT = 6;   // so viele Chips ohne „Alle zeigen"
 const CLOSED_SHORT = 5;  // so viele erledigte Termine ohne „Alle zeigen"
-const PX_PER_MIN = 1.4;  // Höhe der Zeitleiste
-const firstName = p => p.name.split(' ')[0];
-
-/* ---------- Aktionen ---------- */
-
-// Wer als Nächstes aufgerufen wird: der früheste wartende Gast. Ist dessen Friseur noch beschäftigt,
-// darf jemand vorrücken, dessen Friseur frei ist, aber nur, wenn sein Termin in spätestens 15 Minuten ist.
-function nextUp(list, now) {
-  const busy = new Set(list.filter(a => a.status === 'active').map(a => a.staffId));
-  const open = list.filter(a => a.status === 'booked');
-  if (open[0] && !busy.has(open[0].staffId)) return open[0];
-  return open.find(a => !busy.has(a.staffId) && a.start <= now + 15) || open[0] || null;
-}
-
-// Jede Aktion im Echtbetrieb lässt sich im Hinweis darunter zurücknehmen. Nichts ist endgültig.
-function undoable(fn, msg) {
-  const snap = store.snapshot();
-  const res = fn();
-  toast(typeof msg === 'function' ? msg(res) : msg, { undo: () => store.restore(snap) });
-}
-
-function call(a) {
-  ui.open = null;
-  undoable(() => store.setStatus(a.id, 'active'), `${a.name} ist jetzt dran.`);
-}
-
-function confirmVisit(a) {
-  const stamp = ui.stamp[a.id] !== false;
-  delete ui.stamp[a.id];
-  undoable(() => store.setStatus(a.id, 'done', { stamp }), res => (res.voucher ? `Karte voll: ${a.name} hat einen Gutschein bekommen.`
-    : res.stamped ? `Bestätigt. Der Stempel ist auf der Karte von ${a.name}.` : 'Besuch bestätigt.'));
-}
-
-function noShow(a) {
-  ui.open = null;
-  undoable(() => store.setStatus(a.id, 'noshow'), `${a.name} als nicht erschienen eingetragen.`);
-}
-
-const backToQueue = a => undoable(() => store.setStatus(a.id, 'booked'), `${a.name} steht wieder in der Warteliste.`);
-const cancel = a => undoable(() => store.setStatus(a.id, 'cancelled'), 'Termin abgesagt.');
-
-/* ---------- Wie lange noch? Text und Farbstufe für die Warteliste ---------- */
-
-// min: Minuten bis zum geplanten Beginn. Negativ heißt: die Zeit ist schon vorbei.
-const span = m => (m < 60 ? `${m} Min.` : `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} Std.`);
-
-function urgency(min) {
-  if (min < -5) return { level: 'late', text: `seit ${span(-min)} überfällig` };
-  if (min <= 0) return { level: 'due', text: 'jetzt dran' };
-  return { level: min <= 10 ? 'next' : min <= 30 ? 'near' : min <= 60 ? 'soon' : 'far', text: `in ${span(min)}` };
-}
 
 /* ---------- Bausteine ---------- */
-
-function stampLine(a, where = 'now') {
-  const c = store.customer(a.customerId);
-  const T = CONFIG.loyalty.target;
-  if (!c) return h('p', { class: 'now__stamp muted' }, 'Kein Kundenkonto, deshalb kein Stempel');
-  if (a.free) return h('p', { class: 'now__stamp' }, icon('gift', 18), 'Gutschein eingelöst, dieser Besuch ist gratis');
-  return h('label', { class: 'check now__stamp' },
-    h('input', { type: 'checkbox', id: `stamp-${where}-${a.id}`, checked: ui.stamp[a.id] !== false, onchange: e => { ui.stamp[a.id] = e.target.checked; } }),
-    h('span', null, `Stempel geben, bisher ${c.stamps} von ${T}`));
-}
 
 // Ein Gast, der gerade bedient wird
 function activeCard(a, now) {
@@ -87,10 +26,7 @@ function activeCard(a, now) {
     h('p', null, `${a.label}, ${a.dur} Min., geplant für ${D.time(a.start)} Uhr`),
     h('p', { class: 'muted' }, now < end ? `Laut Plan noch etwa ${end - now} Min.` : `Laut Plan seit ${now - end} Min. fertig`),
     stampLine(a),
-    h('div', { class: 'now__actions' },
-      h('button', { class: 'btn btn--ink', type: 'button', onclick: () => confirmVisit(a) }, icon('check', 20), 'War da, fertig'),
-      h('button', { class: 'btn btn--line', type: 'button', onclick: () => noShow(a) }, 'Nicht erschienen'),
-      h('button', { class: 'btn btn--line', type: 'button', onclick: () => actionSheet(a) }, 'Mehr')));
+    nowActions(a, now));
 }
 
 // Ein wartender Gast als waagerechter Chip. Antippen klappt ihn auf.
@@ -106,8 +42,8 @@ function queueChip(a, now, busy) {
       h('p', { class: 'q__detail' }, `${a.label}, ${a.dur} Min.${p ? ', bei ' + p.name : ''}`),
       sick ? h('p', { class: 'q__warn' }, `${firstName(p)} ist heute krank gemeldet. Sag dem Gast Bescheid oder sag den Termin über „Mehr" ab.`) : null,
       h('div', { class: 'q__actions' },
-        h('button', { class: 'btn btn--small btn--ink', type: 'button', onclick: () => call(a) }, icon('bell', 16), 'Aufrufen'),
-        due ? h('button', { class: 'btn btn--small btn--line', type: 'button', onclick: () => noShow(a) }, 'Nicht erschienen') : null,
+        h('button', { class: 'btn btn--small btn--ink', type: 'button', onclick: () => { ui.open = null; call(a); } }, icon('bell', 16), 'Aufrufen'),
+        due ? h('button', { class: 'btn btn--small btn--line', type: 'button', onclick: () => { ui.open = null; noShow(a); } }, 'Nicht erschienen') : null,
         h('button', { class: 'btn btn--small btn--line', type: 'button', onclick: () => actionSheet(a) }, 'Mehr')))));
   const head = h('button', { class: 'q__head', type: 'button', 'aria-expanded': String(open), onclick: () => {
     // Ohne Neuzeichnen umschalten, damit das Aufklappen weich läuft
@@ -127,25 +63,6 @@ function queueChip(a, now, busy) {
   return el;
 }
 
-// Alle Möglichkeiten zu einem Termin, je nach Stand
-function actionSheet(a) {
-  const p = store.staffById(a.staffId);
-  const act = (label, fn, cls = 'btn--fog') => h('button', { class: 'btn btn--wide ' + cls, type: 'button', onclick: () => { closeSheet(); fn(); } }, label);
-  const open = a.status === 'booked' || a.status === 'active';
-  const reached = a.date <= D.today(); // ob jemand da war, lässt sich erst am Tag selbst sagen
-  openSheet(h('div', { class: 'form' },
-    sheetHead(a.name, `${D.relDay(a.date)} um ${D.time(a.start)} Uhr, ${a.label}${p ? ' bei ' + p.name : ''}`),
-    open && reached ? stampLine(a, 'sheet') : null,
-    a.status === 'booked' && a.date === D.today() ? act('Aufrufen', () => call(a), 'btn--ink') : null,
-    open && reached ? act('War da, Besuch bestätigen', () => confirmVisit(a), a.status === 'active' ? 'btn--ink' : 'btn--fog') : null,
-    open && reached ? act('Nicht erschienen', () => noShow(a)) : null,
-    a.status === 'active' ? act('Zurück in die Warteliste', () => backToQueue(a)) : null,
-    a.status === 'booked' ? act('Termin absagen', () => cancel(a)) : null,
-    !open ? act('Wieder öffnen', () => backToQueue(a), 'btn--ink') : null,
-    !reached && open ? h('p', { class: 'muted' }, 'Ob der Gast da war, bestätigst du am Tag des Termins.') : null),
-  { label: 'Termin von ' + a.name });
-}
-
 function closedRow(a) {
   const p = store.staffById(a.staffId);
   const state = a.status === 'done' ? ['war da', 'tag--good'] : ['nicht da', 'tag--bad'];
@@ -153,7 +70,8 @@ function closedRow(a) {
     h('button', { class: 'appt__main', type: 'button', onclick: () => actionSheet(a), 'aria-label': `${D.time(a.start)} Uhr, ${a.name}, ${a.label}. Möglichkeiten öffnen` },
       h('strong', { class: 'appt__time num' }, D.time(a.start)),
       h('span', { class: 'appt__bar', style: { '--c': p?.color || 'var(--line)' } }),
-      h('span', { class: 'row__main' }, h('strong', null, a.name), h('span', { class: 'muted' }, `${a.label}${p ? ' bei ' + p.name : ''}`))),
+      h('span', { class: 'row__main' }, h('strong', null, a.name),
+        h('span', { class: 'muted' }, `${a.label}${p ? ' bei ' + p.name : ''}${a.auto ? ', von selbst bestätigt' : ''}`))),
     h('span', { class: 'tag ' + state[1] }, a.stamped ? icon('scissors', 14) : null, state[0]));
 }
 
@@ -171,74 +89,13 @@ function clockSheet() {
   openSheet(draw(), { label: 'Uhrzeit' });
 }
 
-/* ---------- Der eigene Tag als Zeitleiste ---------- */
-
-function staffCalendar(ctx, staff, now) {
-  const t = D.today();
-  const date = ui.calDate || t;
-  const plan = store.dayPlan(staff.id, date);
-  const ranges = plan && !plan.sick ? plan.r : [];
-  const appts = store.apptsOn(date).filter(a => a.staffId === staff.id);
-  const week = D.range(D.weekStart(date), 7);
-  const dir = ui.calDir;
-  const fresh = ui.calNew;
-  ui.calDir = 0;
-  ui.calNew = false;
-  const show = d => { ui.calDir = d > date ? 1 : -1; ui.calDate = d; ctx.rerender(); };
-
-  const starts = [...ranges.map(r => r[0]), ...appts.map(a => a.start)];
-  const ends = [...ranges.map(r => r[1]), ...appts.map(a => a.start + a.dur)];
-  const from = starts.length ? Math.floor(Math.min(...starts) / 60) * 60 : 0;
-  const to = starts.length ? Math.ceil(Math.max(...ends) / 60) * 60 : 0;
-  const y = min => `${(min - from) * PX_PER_MIN}px`;
-
-  // Überschneiden sich zwei Termine, teilen sie sich die Breite
-  const cols = [];
-  const placed = appts.map(a => {
-    let col = cols.findIndex(end => end <= a.start);
-    if (col < 0) col = cols.length;
-    cols[col] = a.start + a.dur;
-    return { a, col };
-  });
-  const lanes = Math.max(1, cols.length);
-
-  const timeline = starts.length ? h('div', { class: 'tl', 'data-dir': dir, style: { height: `${(to - from) * PX_PER_MIN + 1}px` } },
-    Array.from({ length: (to - from) / 60 + 1 }, (_, i) => h('div', { class: 'tl__hour', style: { top: y(from + i * 60) } }, h('span', { class: 'num' }, D.time(from + i * 60)))),
-    ranges.map(([a, b]) => h('div', { class: 'tl__shift', style: { top: y(a), height: `${(b - a) * PX_PER_MIN}px` } })),
-    placed.map(({ a, col }) => h('button', {
-      class: `tl__appt is-${a.status}`, type: 'button', onclick: () => actionSheet(a),
-      'aria-label': `${D.time(a.start)} bis ${D.time(a.start + a.dur)} Uhr, ${a.name}, ${a.label}`,
-      style: { top: y(a.start), height: `${Math.max(20, a.dur * PX_PER_MIN - 2)}px`, left: `${col / lanes * 100}%`, width: `calc(${100 / lanes}% - 2px)` },
-    }, h('strong', null, a.name), h('span', { class: 'num' }, `${D.time(a.start)}, ${a.label}`))),
-    date === t && now >= from && now <= to ? h('div', { class: 'tl__now', style: { top: y(now) } }, h('span', { class: 'num' }, D.time(now))) : null)
-    : h('p', { class: 'empty' }, plan?.sick ? `${staff.name} ist an diesem Tag krank gemeldet.` : `${staff.name} hat an diesem Tag frei.`);
-
-  return h('section', { class: 'card daycal' + (fresh ? ' is-new' : ''), id: 'daycal', style: { '--c': staff.color } },
-    h('div', { class: 'card__head card__head--row' },
-      h('div', { class: 'whose' }, avatar(staff, 44),
-        h('div', null, h('h2', { class: 'h2' }, `Tag von ${firstName(staff)}`),
-          h('p', { class: 'muted' }, `${D.longDate(date)}${plan?.sick ? ', krank gemeldet' : ranges.length ? ', ' + ranges.map(D.span).join(' und ') + ' Uhr' : ', frei'}`))),
-      h('button', { class: 'iconbtn iconbtn--fog', type: 'button', 'aria-label': 'Kalender schließen', onclick: () => { ui.cal = null; ctx.rerender(); } }, icon('x', 20))),
-    h('div', { class: 'weekstrip' },
-      h('button', { class: 'iconbtn iconbtn--fog', type: 'button', 'aria-label': 'Woche zurück', onclick: () => show(D.addDays(date, -7)) }, icon('left', 20)),
-      week.map(d => {
-        const n = store.apptsOn(d).filter(a => a.staffId === staff.id).length;
-        return h('button', {
-          class: 'weekstrip__day' + (d === t ? ' is-today' : ''), type: 'button', 'aria-pressed': String(d === date),
-          'aria-label': `${D.longDate(d)}, ${n} Termine`, onclick: () => (d === date ? null : show(d)),
-        }, h('span', null, D.WD[D.dow(d)]), h('strong', { class: 'num' }, D.parse(d).getDate()), h('small', { class: 'num' }, n || '–'));
-      }),
-      h('button', { class: 'iconbtn iconbtn--fog', type: 'button', 'aria-label': 'Woche vor', onclick: () => show(D.addDays(date, 7)) }, icon('right', 20))),
-    date !== t ? h('button', { class: 'btn btn--small btn--fog daycal__today', type: 'button', onclick: () => show(t) }, 'Zu heute') : null,
-    timeline);
-}
-
 /* ---------- Ansicht ---------- */
 
 export function render(root, ctx) {
   const s = store.get();
   const t = D.today();
   const now = store.now();
+  const auto = store.setting('autoConfirm') !== false;
   const all = store.apptsOn(t);
   const active = all.filter(a => a.status === 'active');
   const waiting = all.filter(a => a.status === 'booked');
@@ -273,7 +130,9 @@ export function render(root, ctx) {
         h('section', { class: 'card', style: { viewTransitionName: 'sec-queue' } },
           h('div', { class: 'card__head' },
             h('h2', { class: 'h2' }, 'Als Nächstes dran'),
-            h('p', { class: 'muted' }, waiting.length ? `${waiting.length} warten. Die Farbe zeigt, wie bald. Antippen für mehr.` : (all.length ? 'Heute wartet niemand mehr.' : 'Für heute ist nichts gebucht.'))),
+            h('p', { class: 'muted' }, waiting.length
+              ? `${waiting.length} warten. ${auto ? 'Nach dem Termin bestätigt sich jeder Besuch von selbst.' : 'Die Farbe zeigt, wie bald. Antippen für mehr.'}`
+              : (all.length ? 'Heute wartet niemand mehr.' : 'Für heute ist nichts gebucht.'))),
           next ? h('button', { class: 'btn btn--ink btn--wide queue__next', type: 'button', onclick: () => call(next) },
             h('span', { class: 'queue__bell' }, icon('bell', 20)),
             h('span', { class: 'queue__text' }, h('strong', null, 'Nächsten aufrufen'),
@@ -291,7 +150,7 @@ export function render(root, ctx) {
         h('section', { class: 'card', style: { viewTransitionName: 'sec-team' } },
           h('div', { class: 'card__head' },
             h('h2', { class: 'h2' }, `${inHouse} von ${s.staff.length} im Haus`),
-            h('p', { class: 'muted' }, (sick ? `${sick} krank gemeldet. ` : '') + 'Tipp auf deinen Namen, um deinen Tag zu sehen.')),
+            h('p', { class: 'muted' }, (sick ? `${sick} krank gemeldet. ` : '') + 'Tipp auf einen Namen, um den Tag zu sehen.')),
           h('div', { class: 'presence' }, team.map(({ p, plan }) => {
             const here = plan && !plan.sick && plan.r.length;
             const guest = active.find(a => a.staffId === p.id);
@@ -299,7 +158,7 @@ export function render(root, ctx) {
               class: 'presence__item' + (here ? '' : ' is-off'), type: 'button', 'aria-pressed': String(ui.cal === p.id),
               onclick: () => {
                 if (ui.cal === p.id) ui.cal = null;
-                else Object.assign(ui, { cal: p.id, calDate: t, calNew: true, calDir: 0 });
+                else { ui.cal = p.id; Object.assign(cal, { date: t, fresh: true, dir: 0 }); }
                 ctx.rerender();
               },
             }, avatar(p, 44), h('strong', null, firstName(p)),
@@ -307,19 +166,30 @@ export function render(root, ctx) {
               here ? h('span', { class: 'presence__state' + (guest ? ' is-busy' : '') }, guest ? `bedient ${guest.name.split(' ')[0]}` : 'gerade frei') : null);
           }))),
 
-        calStaff ? staffCalendar(ctx, calStaff, now) : null,
+        calStaff ? dayTimeline(ctx, calStaff, now, cal, { id: 'daycal', onClose: () => { ui.cal = null; ctx.rerender(); } }) : null,
 
         closed.length ? h('section', { class: 'card', style: { viewTransitionName: 'sec-done' } },
           h('div', { class: 'card__head' }, h('h2', { class: 'h2' }, 'Erledigt'), h('p', { class: 'muted' }, `${closed.filter(a => a.status === 'done').length} waren da, ${closed.filter(a => a.status === 'noshow').length} nicht erschienen`)),
           h('div', { class: 'rows' }, (ui.allClosed ? recent : recent.slice(0, CLOSED_SHORT)).map(closedRow)),
           closed.length > CLOSED_SHORT ? h('button', { class: 'btn btn--small btn--fog', type: 'button', onclick: () => { ui.allClosed = !ui.allClosed; ctx.rerender(smooth); } },
-            ui.allClosed ? 'Weniger zeigen' : `Alle ${closed.length} zeigen`) : null) : null)));
+            ui.allClosed ? 'Weniger zeigen' : `Alle ${closed.length} zeigen`) : null) : null,
+
+        h('section', { class: 'card' },
+          h('label', { class: 'switch' },
+            h('span', { class: 'row__main' },
+              h('strong', null, 'Nach dem Termin von selbst bestätigen'),
+              h('span', { class: 'muted' }, 'Ist ein Termin vorbei, gilt der Gast als da gewesen und bekommt seinen Stempel. Getippt wird nur noch, wenn jemand nicht kommt.')),
+            h('input', { type: 'checkbox', role: 'switch', id: 'auto-confirm', checked: auto, onchange: e => {
+              store.setSetting('autoConfirm', e.target.checked);
+              const n = e.target.checked ? store.autoConfirm() : 0;
+              toast(e.target.checked ? (n ? `Eingeschaltet. ${n === 1 ? 'Ein vergangener Termin wurde' : n + ' vergangene Termine wurden'} gleich bestätigt.` : 'Eingeschaltet.') : 'Ausgeschaltet. Besuche bestätigst du jetzt selbst.');
+            } }))))));
 
   // Frisch geöffneten Kalender in den Blick holen
-  const cal = document.getElementById('daycal');
-  if (cal?.classList.contains('is-new')) {
+  const box = document.getElementById('daycal');
+  if (box?.classList.contains('is-new')) {
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    requestAnimationFrame(() => cal.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' }));
+    requestAnimationFrame(() => box.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' }));
   }
 
   // Die Uhr läuft mit: jede Minute weich neu zeichnen, damit Restzeiten und Farben stimmen.

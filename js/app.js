@@ -12,6 +12,7 @@ import * as Zentrale from './views/zentrale.js';
 import * as Kunden from './views/kunden.js';
 import * as Angebot from './views/angebot.js';
 import * as Analyse from './views/analyse.js';
+import * as Platz from './views/platz.js';
 
 // Der Name hinter dem # in der Adresse wählt den Bereich.
 const ROUTES = {
@@ -24,8 +25,9 @@ const ROUTES = {
   kunden: { side: 'salon', label: 'Kunden', icon: 'users', view: Kunden },
   angebot: { side: 'salon', label: 'Angebot', icon: 'scissors', view: Angebot },
   analyse: { side: 'salon', label: 'Analyse', icon: 'chart', view: Analyse },
+  platz: { side: 'platz', label: 'Mein Platz', icon: 'user', view: Platz },
 };
-const last = { kunde: 'start', salon: 'echtbetrieb' };
+const last = { kunde: 'start', salon: 'echtbetrieb', platz: 'platz' };
 
 const main = document.getElementById('main');
 const dock = document.getElementById('dock');
@@ -111,7 +113,7 @@ function render() {
 function chrome(name, route) {
   document.documentElement.dataset.side = route.side;
   side.replaceChildren(seg(
-    [{ value: 'kunde', label: 'Kunde' }, { value: 'salon', label: 'Salon' }],
+    [{ value: 'kunde', label: 'Kunde' }, { value: 'salon', label: 'Salon' }, { value: 'platz', label: 'Platz' }],
     route.side, s => ctx.go(last[s]), 'Ansicht wechseln'));
   dock.replaceChildren(...Object.entries(ROUTES)
     .filter(([, r]) => r.side === route.side)
@@ -124,3 +126,7 @@ store.init();
 store.subscribe(() => update(true));
 window.addEventListener('hashchange', () => update(false));
 render();
+
+// Vergangene Termine bestätigen sich von selbst (wenn eingeschaltet). Ein Blick alle 20 Sekunden reicht.
+setInterval(() => { if (!document.hidden) store.autoConfirm(); }, 20000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) store.autoConfirm(); });

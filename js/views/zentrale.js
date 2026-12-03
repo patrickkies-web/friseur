@@ -208,6 +208,8 @@ function staffSheet(ctx, person) {
   const s = store.get();
   const name = h('input', { type: 'text', id: 'st-name', value: person?.name || '', placeholder: 'Vorname', required: true, autocomplete: 'off' });
   const role = h('input', { type: 'text', id: 'st-role', value: person?.role || '', placeholder: 'z. B. Friseurin', autocomplete: 'off' });
+  const pin = h('input', { type: 'text', id: 'st-pin', value: person?.pin || String(Math.floor(1000 + Math.random() * 9000)), inputmode: 'numeric', maxlength: '4', autocomplete: 'off' });
+  const pinErr = h('p', { class: 'field__error', role: 'alert', hidden: true }, 'Die PIN braucht genau vier Ziffern.');
   let color = person?.color || CONFIG.staffColors.find(c => !s.staff.some(p => p.color === c)) || CONFIG.staffColors[s.staff.length % CONFIG.staffColors.length];
   const swatches = h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': 'Farbe im Plan' },
     CONFIG.staffColors.map((c, i) => h('button', {
@@ -219,7 +221,8 @@ function staffSheet(ctx, person) {
     e.preventDefault();
     const n = name.value.trim();
     if (!n) return;
-    ui.staffId = store.saveStaff({ id: person?.id, name: n, role: role.value.trim(), color });
+    if (!/^[0-9]{4}$/.test(pin.value.trim())) { pinErr.hidden = false; pin.focus(); return; }
+    ui.staffId = store.saveStaff({ id: person?.id, name: n, role: role.value.trim(), color, pin: pin.value.trim() });
     closeSheet();
     ctx.rerender({ smooth: true });
     toast(person ? 'Gespeichert.' : `${n} ist im Team. Jetzt Tage und Zeiten eintragen.`);
@@ -227,6 +230,8 @@ function staffSheet(ctx, person) {
     sheetHead(person ? `${person.name} bearbeiten` : 'Person hinzufügen', 'Kunden sehen beim Buchen nur den Vornamen.'),
     field('Vorname', name),
     field('Rolle', role),
+    field('PIN für „Mein Platz"', pin, 'Vier Ziffern. Damit meldet sich die Person einmal an ihrem Gerät an.'),
+    pinErr,
     h('div', { class: 'field' }, h('span', { class: 'field__label' }, 'Farbe im Plan'), swatches),
     h('button', { class: 'btn btn--ink btn--wide', type: 'submit' }, person ? 'Speichern' : 'Person anlegen'),
     person ? h('button', { class: 'btn btn--wide btn--danger', type: 'button', onclick: () => {

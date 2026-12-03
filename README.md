@@ -19,7 +19,18 @@ Gerüst für eine App, die man einmal baut und dann an viele Salons gibt: Kunden
 - **Angebot**: Eigene Kategorien, Leistungen, Preise und Kurzbeschreibungen. Änderungen stehen sofort auf der Kundenseite.
 - **Analyse**: Termine je Stunde, Besetzung je Tag, Auslastung, Umsatz laut Buchungen, häufigste Leistungen.
 
-Oben rechts wechselt man zwischen Kunde und Salon.
+**Mein Platz**
+
+- Jede Person im Team wählt sich auf ihrem Gerät (Handy oder Tablet am Spiegel) einmal per PIN aus. Das Gerät merkt sich das.
+- Danach sieht sie nur noch den eigenen Gast, groß und mit großen Knöpfen, darunter wer danach kommt und den eigenen Tag als Zeitleiste.
+- Die PIN steht in der Zentrale bei der Person. In der Demo: Mira 1111, Jonas 2222, Leyla 3333, Tom 4444.
+
+Oben rechts wechselt man zwischen Kunde, Salon und Platz.
+
+**Weniger tippen**
+
+- **Erscheinen als Standard**: Ist ein Termin vorbei, gilt der Gast als da gewesen und bekommt seinen Stempel. Getippt wird nur noch, wenn jemand nicht kommt. Laufende Gäste werden erst 30 Minuten nach dem geplanten Ende bestätigt, frühere Tage sofort. Abschaltbar unten im Echtbetrieb; „Doch nicht erschienen" korrigiert einen Fehler mit einem Tipp.
+- **Fertig und Nächster**: Ein Tipp bestätigt den aktuellen Gast und ruft den nächsten desselben Friseurs auf, wenn dessen Termin in spätestens 30 Minuten ist. Ein Rückgängig nimmt beides zurück.
 
 **Ruhig bedienen**: Was man im Salon tut (aufrufen, bestätigen, nicht erschienen, absagen, löschen, zurücksetzen), passiert sofort und lässt sich im Hinweis darunter mit „Rückgängig" zurücknehmen. Es gibt deshalb keine „Wirklich?"-Fragen. Änderungen gleiten über, statt zu springen: Ein aufgerufener Gast wandert aus der Warteliste nach „Gerade aktiv", ein bestätigter weiter nach „Erledigt". Dialoge lassen sich auf dem Handy nach unten wegziehen. Wer weniger Bewegung eingestellt hat, bekommt die Änderungen ohne Animation.
 
@@ -43,6 +54,7 @@ js/config.js        Salon: Name, Öffnungszeiten, Stempelkarte, Startwerte fürs
 js/store.js         Daten, Regeln (freie Termine, Stempel, Rhythmus) und Beispieldaten
 js/dates.js         Datum und Uhrzeit
 js/ui.js            Bausteine: Elemente, Symbole, Dialog, Kalender
+js/live.js          Gemeinsames für Echtbetrieb und Mein Platz: Aktionen, Termin-Blatt, Zeitleiste
 js/app.js           Bereiche und Navigation
 js/views/           je Bereich eine Datei
 ```

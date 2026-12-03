@@ -56,6 +56,8 @@ const ICONS = {
   gift: '<rect x="4" y="10" width="16" height="10" rx="2"/><path d="M12 10v10M4 14h16M12 10C9 10 7.5 8.800 7.500 7.300 7.500 5.300 11 5 12 10zM12 10c3 0 4.500-1.200 4.500-2.700C16.500 5.300 13 5 12 10z"/>',
   bell: '<path d="M6 16.500V11a6 6 0 1 1 12 0v5.500l1.500 1.500h-15zM10 20.500a2 2 0 0 0 4 0"/>',
   search: '<circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/>',
+  more: '<circle cx="6" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="12" r="1.4"/>',
+  user: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1-3.8 3.9-6 7.5-6s6.5 2.2 7.5 6"/>',
 };
 
 export function icon(name, size = 22) {

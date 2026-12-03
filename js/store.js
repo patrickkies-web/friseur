@@ -19,6 +19,8 @@ function load() {
     if (!s || s.v !== 3) return null;
     // Stand von früher: feste Demo-Zeit in eine mitlaufende Uhr umrechnen
     if (!('demoOffset' in s)) { s.demoOffset = s.demoTime != null ? s.demoTime - D.nowMin() : null; delete s.demoTime; }
+    s.settings = { autoConfirm: true, ...(s.settings || {}) };
+    s.staff.forEach((p, i) => { if (!p.pin) p.pin = String((i % 9) + 1).repeat(4); });
     return s;
   } catch { return null; }
 }
@@ -27,18 +29,26 @@ function save() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* ohne Speicher läuft die Demo im Arbeitsspeicher */ }
 }
 
-export function init() { state = load() || seed(); index = null; save(); }
+export function init() { state = load() || seed(); index = null; confirmDue(); save(); }
 export const get = () => state;
 export function subscribe(fn) { subs.add(fn); return () => subs.delete(fn); }
 
 // silent: speichern, aber die Ansicht nicht neu zeichnen (für das Malen im Stundenraster)
+let batching = 0;
 export function commit(silent) {
   index = null;
+  if (batching) return;
   save();
   if (!silent) subs.forEach(fn => fn());
 }
 
-export function reset() { state = seed(); commit(); }
+// Mehrere Änderungen gehen als eine einzige durch: einmal speichern, einmal neu zeichnen.
+export function batch(fn) {
+  batching++;
+  try { return fn(); } finally { if (--batching === 0) commit(); }
+}
+
+export function reset() { state = seed(); confirmDue(); commit(); }
 
 /* ---------- Uhrzeit ---------- */
 
@@ -51,6 +61,7 @@ export const now = () => (isDemoTime() ? Math.max(0, Math.min(23 * 60 + 59, D.no
 export function setDemoTime(min) {
   state.demoOffset = min == null ? null : Math.max(0, Math.min(23 * 60 + 59, min)) - D.nowMin();
   state.demoDay = D.today();
+  confirmDue();
   commit();
 }
 
@@ -159,12 +170,12 @@ export function rhythm(customerId) {
 
 /* ---------- Team, Schichten, Dienstplan ---------- */
 
-export function saveStaff({ id, name, role, color }) {
+export function saveStaff({ id, name, role, color, pin }) {
   const s = id && staffById(id);
-  if (s) Object.assign(s, { name, role, color });
+  if (s) Object.assign(s, { name, role, color, pin });
   else {
     id = 's' + uid();
-    state.staff.push({ id, name, role, color });
+    state.staff.push({ id, name, role, color, pin });
     state.plan[id] = {};
   }
   commit();
@@ -277,9 +288,16 @@ export function book({ date, start, serviceId, staffId, name, useVoucher }) {
 
 // Status ändern. Beim Bestätigen (done) bekommt ein registrierter Kunde einen Stempel,
 // außer stamp ist false. Wird ein bestätigter Termin wieder geöffnet, geht der Stempel zurück.
-export function setStatus(id, status, { stamp = true } = {}) {
+export function setStatus(id, status, opts) {
   const a = state.appts.find(x => x.id === id);
   if (!a || a.status === status) return { stamped: false, voucher: false };
+  const result = apply(a, status, opts);
+  delete a.auto; // von Hand gesetzt
+  commit();
+  return result;
+}
+
+function apply(a, status, { stamp = true } = {}) {
   const c = customer(a.customerId);
   const T = CONFIG.loyalty.target;
   const lost = s => s === 'noshow' || s === 'cancelled';
@@ -301,8 +319,35 @@ export function setStatus(id, status, { stamp = true } = {}) {
   }
   a.status = status;
   a.changed = Date.now();
-  commit();
   return result;
+}
+
+/* ---------- Erscheinen als Standard ---------- */
+
+export const setting = key => state.settings?.[key];
+export function setSetting(key, value) { state.settings = { ...state.settings, [key]: value }; commit(); }
+
+// Ist ein Termin vorbei, gilt er als erschienen, mit Stempel. Getippt wird nur noch, wenn jemand nicht kommt.
+// Wartende Termine nach ihrem geplanten Ende, laufende 30 Minuten danach (falls es länger dauert), frühere Tage ganz.
+function confirmDue() {
+  if (state.settings?.autoConfirm === false) return 0;
+  const t = D.today();
+  const m = now();
+  let n = 0;
+  for (const a of state.appts) {
+    if ((a.status !== 'booked' && a.status !== 'active') || a.date > t) continue;
+    if (a.date === t && a.start + a.dur + (a.status === 'active' ? 30 : 0) > m) continue;
+    apply(a, 'done', { stamp: true });
+    a.auto = true;
+    n++;
+  }
+  return n;
+}
+
+export function autoConfirm({ silent } = {}) {
+  const n = confirmDue();
+  if (n) commit(silent);
+  return n;
 }
 
 /* ---------- Beispieldaten ---------- */
@@ -326,10 +371,10 @@ function seed() {
   const svc = id => services.find(s => s.id === id);
 
   const staff = [
-    { id: 's1', name: 'Mira', role: 'Friseurmeisterin', color: C[0] },
-    { id: 's2', name: 'Jonas', role: 'Barber', color: C[1] },
-    { id: 's3', name: 'Leyla', role: 'Coloristin', color: C[2] },
-    { id: 's4', name: 'Tom', role: 'Auszubildender', color: C[3] },
+    { id: 's1', name: 'Mira', role: 'Friseurmeisterin', color: C[0], pin: '1111' },
+    { id: 's2', name: 'Jonas', role: 'Barber', color: C[1], pin: '2222' },
+    { id: 's3', name: 'Leyla', role: 'Coloristin', color: C[2], pin: '3333' },
+    { id: 's4', name: 'Tom', role: 'Auszubildender', color: C[3], pin: '4444' },
   ];
   const shifts = [
     { id: 'sh1', name: 'Früh', start: 540, end: 840 },
@@ -440,5 +485,5 @@ function seed() {
   const later = appts.find(a => a.date > D.addDays(t, 8) && a.status === 'booked' && !a.customerId);
   if (later) Object.assign(later, { name: customers[5].name, customerId: customers[5].id });
 
-  return { v: 3, seededOn: t, demoOffset: current ? current.start + 10 - D.nowMin() : null, demoDay: t, staff, shifts, plan, categories, services, appts, customers, me: null, ui: { step: 30 } };
+  return { v: 3, seededOn: t, demoOffset: current ? current.start + 10 - D.nowMin() : null, demoDay: t, settings: { autoConfirm: true }, staff, shifts, plan, categories, services, appts, customers, me: null, ui: { step: 30 } };
 }

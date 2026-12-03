@@ -358,8 +358,27 @@ html.has-sheet .toast.is-in { transform: none; }
 .now__name { font-size: 28px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; }
 .now__staff { display: inline-flex; align-items: center; gap: 8px; flex: none; font-size: 14px; font-weight: 700; }
 .now__stamp { display: flex; align-items: center; gap: 8px; font-size: 14.5px; }
-.now__actions { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
-.now__actions .btn--ink { grid-column: 1 / -1; }
+.now__actions { display: flex; flex-direction: column; gap: 8px; }
+.now__main { display: flex; gap: 8px; }
+.now__main > .btn { flex: 1; min-width: 0; }
+.now__main > .iconbtn { align-self: stretch; width: 52px; height: auto; border-radius: 16px; }
+.btn--xl + .iconbtn { width: 60px; border-radius: 20px; }
+.now__only { width: 100%; min-height: 44px; font-size: 15px; }
+/* zweizeiliger Knopf: Aktion oben, wer danach kommt darunter */
+.btn--two { justify-content: flex-start; gap: 10px; min-height: 58px; padding: 8px 16px; text-align: left; white-space: normal; }
+.btn--xl.btn--two strong { font-size: 17px; }
+.btn--two > span { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.btn--two small { color: #D7DBD6; font-size: 13.5px; font-weight: 600; }
+.btn--xl { min-height: 68px; border-radius: 20px; font-size: 18px; }
+.btn--xl.btn--two { min-height: 72px; }
+.iconbtn--line { flex: none; width: 48px; height: 48px; background: transparent; box-shadow: inset 0 0 0 1.5px rgba(19, 21, 20, 0.55); }
+
+/* Schalter */
+.switch { display: flex; align-items: center; gap: 16px; cursor: pointer; }
+.switch input { flex: none; position: relative; width: 52px; height: 32px; margin: 0; border-radius: 16px; background: #C9CEC9; appearance: none; -webkit-appearance: none; cursor: pointer; transition: background-color 180ms ease; }
+.switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(19, 21, 20, 0.25); transition: transform 220ms var(--ease-out); }
+.switch input:checked { background: var(--good); }
+.switch input:checked::after { transform: translateX(20px); }
 
 /* Erledigte Termine */
 .appt { gap: 8px; }
@@ -417,6 +436,36 @@ html.has-sheet .toast.is-in { transform: none; }
 .tl__now { position: absolute; left: -6px; right: 0; z-index: 2; height: 0; border-top: 2px solid var(--bad); pointer-events: none; }
 .tl__now::before { content: ""; position: absolute; top: -5px; left: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--bad); }
 .tl__now span { position: absolute; top: -19px; right: 0; padding: 1px 6px; border-radius: 6px; background: var(--bad); color: #fff; font-size: 11px; font-weight: 700; line-height: 16px; }
+
+/* ---------- Mein Platz ---------- */
+
+.page[data-view="platz"] { max-width: 640px; }
+html[data-side="platz"] .dock { display: none; }
+html[data-side="platz"] #toast-root { bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+.me { display: flex; align-items: center; gap: 14px; padding: 8px 4px 4px; }
+.me .title { font-size: 32px; }
+.me .sub { margin-top: 2px; }
+.clock--static { cursor: default; }
+.mine { gap: 12px; padding: 24px 22px; border-radius: var(--r-xl); }
+.mine__label { color: var(--ink-2); font-size: 15px; font-weight: 700; }
+.mine__name { font-size: clamp(34px, 10vw, 46px); line-height: 1.05; font-weight: 800; letter-spacing: -0.025em; overflow-wrap: anywhere; }
+.mine__when { display: inline-flex; flex: none; padding: 3px 10px; border-radius: var(--r-pill); background: var(--fog); font-size: 13px; font-weight: 800; white-space: nowrap; }
+.mine__when.q--late { color: var(--bad); }
+.mine__when.q--due { color: #fff; }
+.mine__when.q--due, .mine__when.q--late { margin: 0; box-shadow: none; }
+.whoami { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+.whoami__item { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 24px 12px; border: 0; border-radius: var(--r-lg); background: var(--paper); text-align: center; transition: transform 140ms var(--ease-out); }
+.whoami__item:active { transform: scale(0.97); }
+.whoami__item strong { font-size: 19px; font-weight: 800; }
+
+/* PIN-Feld wie am Telefon */
+.pin__dots { display: flex; justify-content: center; gap: 18px; padding: 8px 0 2px; }
+.pin__dots i { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--ink); transition: background-color 120ms ease; }
+.pin__dots i.is-on { background: var(--ink); }
+.pin__msg { min-height: 1.5em; color: var(--ink-2); font-size: 14.5px; text-align: center; }
+.pin__pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 320px; width: 100%; margin: 0 auto; }
+.pin__key { display: grid; place-items: center; height: 64px; border: 0; border-radius: 20px; background: var(--fog); font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; transition: background-color 120ms ease, transform 120ms var(--ease-out); }
+.pin__key:active { transform: scale(0.95); background: #DADED8; }
 
 /* ---------- Salon: Zentrale ---------- */
 
@@ -541,6 +590,9 @@ html.has-sheet .toast.is-in { transform: none; }
 @media (hover: hover) and (pointer: fine) {
   .btn--ink:hover { background: #2B2F2D; }
   .toast__btn:hover { background: rgba(255, 255, 255, 0.22); }
+  .whoami__item:hover, .pin__key:hover { background: #E6E9E4; }
+  .whoami__item:hover { background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--ink-3); }
+  .iconbtn--line:hover { background: var(--fog); }
   .btn--fog:hover, .chip:not([aria-pressed="true"]):not(:disabled):hover, .choice:not([aria-pressed="true"]):not(:disabled):hover, .pill:not([aria-pressed="true"]):hover, .fast:hover, .iconbtn--fog:hover { background: #E6E9E4; }
   .row--btn:hover .row__main > strong { text-decoration: underline; text-underline-offset: 3px; }
   .hg__cell:not(.is-on):hover { background: #DADED8; }
@@ -552,6 +604,7 @@ html.has-sheet .toast.is-in { transform: none; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-duration: 1ms !important; }
+  .whoami__item:active, .pin__key:active { transform: none; }
   .btn:active, .chip:active, .pill:active, .iconbtn:active, .choice:active, .fast:active, .cal__day:active, .dock__item:active, .tl__appt:active, .clock:active, .toast__btn:active, .q:has(> .q__head:active) { transform: none; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
