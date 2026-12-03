@@ -66,7 +66,8 @@ export const span = m => (m < 60 ? `${m} Min.` : `${Math.floor(m / 60)}:${String
 // min: Minuten bis zum geplanten Beginn. Negativ heißt: die Zeit ist schon vorbei.
 export function urgency(min) {
   if (min < -5) return { level: 'late', text: `seit ${span(-min)} überfällig` };
-  if (min <= 0) return { level: 'due', text: 'jetzt dran' };
+  if (min < 0) return { level: 'due', text: `jetzt dran, ${-min} Min. Verzug` };
+  if (min === 0) return { level: 'due', text: 'jetzt dran' };
   return { level: min <= 10 ? 'next' : min <= 30 ? 'near' : min <= 60 ? 'soon' : 'far', text: `in ${span(min)}` };
 }
 

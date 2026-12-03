@@ -4,7 +4,7 @@
 import * as store from '../store.js';
 import * as D from '../dates.js';
 import { h, put, icon, avatar, pageHead, toast, openSheet, swapSheet, closeSheet, sheetHead, plural } from '../ui.js';
-import { firstName, call, noShow, nextUp, urgency, stampInfo, nowActions, actionSheet, dayTimeline, walkInSheet, redistribute } from '../live.js';
+import { firstName, call, noShow, cancel, confirmVisit, nextUp, urgency, stampInfo, nowActions, actionSheet, dayTimeline, walkInSheet, redistribute } from '../live.js';
 
 // open: aufgeklappter Chip. cal: Person, deren Kalender offen ist.
 const ui = { open: null, showAll: false, allClosed: false, cal: null };
@@ -35,17 +35,17 @@ function queueChip(a, now, busy) {
   const u = urgency(a.start - now);
   const open = ui.open === a.id;
   const sick = !!store.dayPlan(a.staffId, a.date)?.sick;
-  const due = u.level === 'due' || u.level === 'late';
   const from = a.movedFrom && store.staffById(a.movedFrom);
   const flag = sick ? h('small', { class: 'is-sick' }, 'krank') : from ? h('small', null, `statt ${firstName(from)}`) : busy.has(a.staffId) ? h('small', null, 'beschäftigt') : null;
   const more = h('div', { class: 'q__more', inert: !open },
     h('div', { class: 'q__inner' }, h('div', { class: 'q__pad' },
       h('p', { class: 'q__detail' }, `${a.label}, ${a.dur} Min.${p ? ', bei ' + p.name : ''}`),
-      sick ? h('p', { class: 'q__warn' }, `${firstName(p)} ist heute krank gemeldet. Sag dem Gast Bescheid oder sag den Termin über „Mehr" ab.`) : null,
+      sick ? h('p', { class: 'q__warn' }, `${firstName(p)} ist heute krank gemeldet. Sag dem Gast Bescheid oder sag den Termin ab.`) : null,
       h('div', { class: 'q__actions' },
-        h('button', { class: 'btn btn--small btn--ink', type: 'button', onclick: () => { ui.open = null; call(a); } }, icon('bell', 16), 'Aufrufen'),
-        due ? h('button', { class: 'btn btn--small btn--line', type: 'button', onclick: () => { ui.open = null; noShow(a); } }, 'Nicht erschienen') : null,
-        h('button', { class: 'btn btn--small btn--line', type: 'button', onclick: () => actionSheet(a) }, 'Mehr')))));
+        h('button', { class: 'btn btn--small btn--ink q__main', type: 'button', onclick: () => { ui.open = null; call(a); } }, icon('scissors', 16), 'Kümmern'),
+        h('button', { class: 'btn btn--small btn--line', type: 'button', onclick: () => { ui.open = null; confirmVisit(a); } }, 'War da, erledigt'),
+        h('button', { class: 'btn btn--small btn--line', type: 'button', onclick: () => { ui.open = null; noShow(a); } }, 'Nicht erschienen'),
+        h('button', { class: 'btn btn--small btn--line', type: 'button', onclick: () => { ui.open = null; cancel(a); } }, 'Absagen')))));
   const head = h('button', { class: 'q__head', type: 'button', 'aria-expanded': String(open), onclick: () => {
     // Ohne Neuzeichnen umschalten, damit das Aufklappen weich läuft
     const willOpen = ui.open !== a.id;

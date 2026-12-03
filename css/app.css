@@ -341,7 +341,9 @@ html.has-sheet .toast.is-in { transform: none; }
 .q__detail { font-size: 14.5px; }
 .q__warn { color: var(--bad); font-size: 14px; font-weight: 700; }
 .q--due .q__warn { color: #FFC4BE; }
-.q__actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.q__actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.q__actions .q__main { grid-column: 1 / -1; min-height: 46px; font-size: 15px; }
+.q__actions .btn { min-width: 0; padding-inline: 6px; white-space: normal; line-height: 1.15; text-align: center; }
 /* aufgeklappt: Name größer, Einzelheiten und Knöpfe darunter */
 .q.is-open .q__more { grid-template-rows: 1fr; }
 .q.is-open .q__name { font-size: 21px; }
