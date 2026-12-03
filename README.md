@@ -44,13 +44,12 @@ Oben rechts wechselt man zwischen Kunde, Salon und Platz.
 
 - **Erscheinen als Standard**: Ist ein Termin vorbei, gilt der Gast als da gewesen und bekommt seinen Stempel. Getippt wird nur noch, wenn jemand nicht kommt. Laufende Gäste werden erst 30 Minuten nach dem geplanten Ende bestätigt, frühere Tage sofort. Abschaltbar unten im Echtbetrieb; „Doch nicht erschienen" korrigiert einen Fehler mit einem Tipp.
 - **Fertig und Nächster**: Ein Tipp bestätigt den aktuellen Gast und ruft den nächsten desselben Friseurs auf, wenn dessen Termin in spätestens 30 Minuten ist. Ein Rückgängig nimmt beides zurück.
-- **Laufkunde**: Im Echtbetrieb und auf „Mein Platz" Leistung antippen, fertig. Die App nimmt, wer zuerst frei ist, und sagt „Jetzt drannehmen" oder nennt die Uhrzeit. Wer früher fertig ist, gibt die gewonnene Zeit gleich frei.
 - **Krank**: Hat jemand Krankgemeldetes noch Gäste, verteilt ein Tipp sie auf Kollegen, die zur selben Zeit da sind und frei haben. Die Chips zeigen danach „statt Mira". Was bei niemandem passt, bleibt mit Hinweis liegen.
 - **Stempel**: Kein Haken mehr auf jeder Karte. Dort steht nur, was passiert („Bekommt Stempel 4 von 10"). Wer ausnahmsweise keinen Stempel geben will, findet „War da, aber ohne Stempel" unter den drei Punkten.
 - **Woche wiederholen** (Zentrale): Eine fertig geplante Woche gilt mit einem Tipp für die nächsten 2, 4, 8 oder 12 Wochen, auf Wunsch fürs ganze Team. Krankmeldungen bleiben stehen.
 - **Verschieben statt Anrufen** (Kundenseite): Kunden verschieben ihren Termin selbst. Der alte Termin bleibt, bis der neue sicher steht.
 - **Vorschlag für den nächsten Besuch** (Kundenseite): Wer regelmäßig kommt und gerade keinen Termin hat, bekommt den passenden Tag mit gleicher Leistung und gleicher Person vorgeschlagen.
-- **Nächsten aufrufen** erscheint nur, wenn ein Friseur frei ist und sein nächster Gast in spätestens 30 Minuten kommt. Auf „Mein Platz" gibt es den großen Aufruf-Knopf ebenso erst dann; davor schlägt die App einen Laufkunden vor.
+- **Nächsten aufrufen** erscheint nur, wenn ein Friseur frei ist und sein nächster Gast in spätestens 30 Minuten kommt. Auf „Mein Platz" gibt es den großen Aufruf-Knopf ebenso erst dann.
 
 **Ruhig bedienen**: Was man im Salon tut (aufrufen, bestätigen, nicht erschienen, absagen, löschen, zurücksetzen), passiert sofort und lässt sich im Hinweis darunter mit „Rückgängig" zurücknehmen. Es gibt deshalb keine „Wirklich?"-Fragen. Änderungen gleiten über, statt zu springen: Ein aufgerufener Gast wandert aus der Warteliste nach „Gerade aktiv", ein bestätigter weiter nach „Erledigt". Dialoge lassen sich auf dem Handy nach unten wegziehen. Wer weniger Bewegung eingestellt hat, bekommt die Änderungen ohne Animation.
 

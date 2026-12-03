@@ -4,7 +4,7 @@
 import * as store from '../store.js';
 import * as D from '../dates.js';
 import { h, put, icon, avatar, pageHead, toast, openSheet, swapSheet, closeSheet, sheetHead, plural } from '../ui.js';
-import { firstName, call, noShow, cancel, confirmVisit, nextUp, urgency, stampInfo, nowActions, actionSheet, dayTimeline, walkInSheet, redistribute } from '../live.js';
+import { firstName, call, noShow, cancel, confirmVisit, nextUp, urgency, stampInfo, nowActions, actionSheet, dayTimeline, redistribute } from '../live.js';
 
 // open: aufgeklappter Chip. cal: Person, deren Kalender offen ist.
 const ui = { open: null, showAll: false, allClosed: false, cal: null };
@@ -138,8 +138,7 @@ export function render(root, ctx) {
             next ? h('button', { class: 'btn btn--ink btn--wide queue__next', type: 'button', onclick: () => call(next) },
               h('span', { class: 'queue__bell' }, icon('bell', 20)),
               h('span', { class: 'queue__text' }, h('strong', null, 'Nächsten aufrufen'),
-                h('span', null, `${D.time(next.start)} Uhr, ${next.name}${nextStaff ? ' bei ' + firstName(nextStaff) : ''}`))) : null,
-            h('button', { class: 'btn btn--paper btn--wide', type: 'button', onclick: () => walkInSheet() }, icon('plus', 20), 'Laufkunde'))),
+                h('span', null, `${D.time(next.start)} Uhr, ${next.name}${nextStaff ? ' bei ' + firstName(nextStaff) : ''}`))) : null)),
 
         sickLoad.map(({ p, n }) => h('section', { class: 'card banner' },
           h('p', null, h('strong', null, `${firstName(p)} ist krank gemeldet`), ` und hat heute noch ${plural(n, 'Termin', 'Termine')}.`),

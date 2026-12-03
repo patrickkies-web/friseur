@@ -4,7 +4,7 @@
 import { CONFIG } from './config.js';
 import * as store from './store.js';
 import * as D from './dates.js';
-import { h, icon, avatar, toast, openSheet, closeSheet, sheetHead, field, plural } from './ui.js';
+import { h, icon, avatar, toast, openSheet, closeSheet, sheetHead, plural } from './ui.js';
 
 const PX_PER_MIN = 1.4;   // Höhe der Zeitleiste
 const NEXT_WINDOW = 30;   // „Fertig und Nächster" bietet Gäste an, deren Termin in spätestens 30 Minuten ist
@@ -118,44 +118,6 @@ export function actionSheet(a) {
     !open ? act('Wieder in die Warteliste', () => backToQueue(a)) : null,
     !reached && open ? h('p', { class: 'muted' }, 'Ob der Gast da war, bestätigst du am Tag des Termins.') : null),
   { label: 'Termin von ' + a.name });
-}
-
-/* ---------- Laufkunde ---------- */
-
-// Ein Gast ohne Termin: Leistung antippen, auf Wunsch Person und Name, dann „Jetzt drannehmen".
-// staffId: auf „Mein Platz" ist die Person schon klar.
-export function walkInSheet({ staffId: fixed } = {}) {
-  const s = store.get();
-  const t = D.today();
-  let svcId = (s.services.find(x => x.top) || s.services[0])?.id;
-  let who = fixed || null;
-  const name = h('input', { type: 'text', id: 'walkin-name', placeholder: 'Wenn du ihn weißt', autocomplete: 'off' });
-  const body = h('div', { class: 'form' });
-  const chip = (label, on, fn) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(on), onclick: fn }, label);
-  const draw = () => {
-    const svc = store.service(svcId);
-    const slot = svc ? store.walkInSlot(svc.dur, who) : null;
-    const soon = slot && slot.start <= store.now() + 5;
-    const p = slot && store.staffById(slot.staffId);
-    const present = s.staff.filter(x => store.isPresent(x.id, t));
-    body.replaceChildren(
-      sheetHead(fixed ? 'Laufkunde bei dir' : 'Laufkunde', 'Leistung antippen, der Rest ist vorausgefüllt.'),
-      s.services.length ? h('div', { class: 'chips' }, s.services.map(x => chip(x.name, x.id === svcId, () => { svcId = x.id; draw(); })))
-        : h('p', { class: 'empty' }, 'Es gibt noch keine Leistungen. Leg sie unter „Angebot" an.'),
-      fixed || present.length < 2 ? null : h('div', { class: 'field' }, h('span', { class: 'field__label' }, 'Bei wem?'),
-        h('div', { class: 'chips' }, chip('Wer zuerst frei ist', !who, () => { who = null; draw(); }),
-          present.map(x => chip(firstName(x), who === x.id, () => { who = x.id; draw(); })))),
-      field('Name', name, 'Freiwillig. Ohne Namen heißt der Gast „Laufkunde" mit Nummer.'),
-      slot ? h('button', { class: 'btn btn--ink btn--wide btn--xl', type: 'button', onclick: () => {
-        const n = name.value.trim();
-        closeSheet();
-        undoable(() => store.addWalkIn({ name: n, serviceId: svcId, staffId: slot.staffId, start: slot.start, active: soon }),
-          a => (soon ? `${a.name} ist jetzt bei ${firstName(p)}.` : `${a.name} ist um ${D.time(slot.start)} Uhr bei ${firstName(p)} eingetragen.`));
-      } }, soon ? `Jetzt drannehmen${fixed ? '' : ' bei ' + firstName(p)}` : `Um ${D.time(slot.start)} Uhr${fixed ? '' : ' bei ' + firstName(p)} eintragen`)
-        : svc ? h('p', { class: 'empty' }, fixed ? 'Dafür hast du heute keine Zeit mehr frei.' : 'Dafür hat heute niemand mehr Zeit frei.') : null);
-  };
-  draw();
-  openSheet(body, { label: 'Laufkunde eintragen' });
 }
 
 /* ---------- Ein Tag als Zeitleiste ---------- */

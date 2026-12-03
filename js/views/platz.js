@@ -4,7 +4,7 @@
 import * as store from '../store.js';
 import * as D from '../dates.js';
 import { h, put, icon, avatar, toast, openSheet, closeSheet, sheetHead } from '../ui.js';
-import { firstName, call, noShow, urgency, stampInfo, nowActions, actionSheet, dayTimeline, walkInSheet } from '../live.js';
+import { firstName, call, noShow, urgency, stampInfo, nowActions, actionSheet, dayTimeline } from '../live.js';
 
 // Wer an diesem Gerät arbeitet, merkt sich nur dieses Gerät, nicht der Salon
 const DEVICE_KEY = 'friseur-platz';
@@ -109,17 +109,13 @@ export function render(root, ctx) {
           h('button', { class: 'btn btn--ink btn--xl', type: 'button', onclick: () => call(next) }, icon('bell', 22), `${next.name.split(' ')[0]} aufrufen`),
           h('button', { class: 'iconbtn iconbtn--line', type: 'button', 'aria-label': 'Mehr Möglichkeiten', onclick: () => actionSheet(next) }, icon('more', 20))),
         due ? h('button', { class: 'btn btn--line now__only', type: 'button', onclick: () => noShow(next) }, 'Nicht erschienen') : null)
-        : h('p', { class: 'muted' }, 'Bis dahin hast du Zeit, zum Beispiel für einen Laufkunden.'));
+        : h('p', { class: 'muted' }, 'Bis dahin hast du Zeit. Aufrufen kannst du über die drei Punkte auch früher.'));
   } else {
     focus = h('section', { class: 'card wash mine' },
       h('p', { class: 'mine__name' }, plan?.sick ? 'Gute Besserung' : !working ? 'Heute hast du frei' : mine.length ? 'Alle sind versorgt' : 'Heute ist bei dir nichts gebucht'),
       h('p', null, plan?.sick ? 'Du bist für heute krank gemeldet. Deine Termine sieht die Zentrale.'
-        : !working ? 'Unten siehst du, wann du wieder dran bist.' : mine.length ? 'Für heute wartet niemand mehr auf dich. Schönen Feierabend!' : 'Laufkunden trägt die Zentrale ein.'));
+        : !working ? 'Unten siehst du, wann du wieder dran bist.' : mine.length ? 'Für heute wartet niemand mehr auf dich. Schönen Feierabend!' : 'Neue Termine erscheinen hier von selbst.'));
   }
-
-  const idle = working && !cur && (!next || next.start > now + 30);
-  const walkIn = working ? h('button', { class: 'btn btn--wide ' + (idle ? 'btn--ink btn--xl' : 'btn--paper'), type: 'button', onclick: () => walkInSheet({ staffId: me.id }) },
-    icon('plus', 22), 'Laufkunde bei mir') : null;
 
   put(root,
     h('header', { class: 'me' },
@@ -131,7 +127,6 @@ export function render(root, ctx) {
       h('span', { class: 'clock clock--static num', 'aria-label': `Uhrzeit ${D.time(now)}` }, h('strong', null, D.time(now)))),
 
     focus,
-    walkIn,
 
     later.length ? h('section', { class: 'card' },
       h('div', { class: 'card__head' }, h('h2', { class: 'h2' }, cur ? 'Danach' : 'Später'), h('p', { class: 'muted' }, `${later.length} ${later.length === 1 ? 'Gast wartet' : 'Gäste warten'} noch auf dich`)),

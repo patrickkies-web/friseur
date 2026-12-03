@@ -364,7 +364,6 @@ html.has-sheet .toast.is-in { transform: none; }
 .nowpanel { gap: 14px; padding: 24px 22px; border-radius: var(--r-xl); }
 .nowpanel__sub { color: var(--ink-2); font-size: 14px; }
 .nowpanel__actions { display: flex; flex-direction: column; gap: 8px; }
-.nowpanel__actions .btn--paper { min-height: 52px; }
 .banner { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; background: var(--warn-bg); }
 .banner p { flex: 1 1 220px; color: var(--warn); font-size: 15px; }
 .banner strong { font-weight: 800; }
