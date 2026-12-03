@@ -105,13 +105,14 @@ export function apptsOn(date) {
 // Bei „egal" bekommt jede Uhrzeit die Person, die an dem Tag bisher am wenigsten Termine hat
 // (bei Gleichstand: weniger gebuchte Minuten, dann die Reihenfolge im Team). So verteilen sich
 // die Buchungen von selbst gleichmäßig, und jede neue Buchung verschiebt die Verteilung für die nächste.
-export function freeSlots(date, dur, staffId) {
+// ignoreId: ein Termin, der gerade verschoben wird, blockiert seine eigene alte Zeit nicht.
+export function freeSlots(date, dur, staffId, ignoreId) {
   const t = D.today();
   if (date < t) return [];
   const step = CONFIG.slotStep;
   const earliest = date === t ? now() + 15 : 0;
   const best = new Map(); // Startzeit -> { staffId, load }
-  const dayAppts = byDate(date).filter(a => OCCUPIED.has(a.status));
+  const dayAppts = byDate(date).filter(a => OCCUPIED.has(a.status) && a.id !== ignoreId);
   for (const s of state.staff) {
     if (staffId && s.id !== staffId) continue;
     const p = dayPlan(s.id, date);
@@ -131,11 +132,11 @@ export function freeSlots(date, dur, staffId) {
 }
 
 // Die nächsten freien Termine ab heute
-export function nextFree(dur, staffId, count = 1, horizon = 42) {
+export function nextFree(dur, staffId, count = 1, horizon = 42, ignoreId) {
   const out = [];
   const t = D.today();
   for (let i = 0; i < horizon && out.length < count; i++) {
-    for (const s of freeSlots(D.addDays(t, i), dur, staffId)) {
+    for (const s of freeSlots(D.addDays(t, i), dur, staffId, ignoreId)) {
       out.push(s);
       if (out.length >= count) break;
     }
@@ -226,6 +227,25 @@ export function toggleShift(staffId, date, shiftId) {
   setRanges(staffId, date, same ? [] : [[sh.start, sh.end]]);
 }
 
+// Die Arbeitszeiten einer Woche (ab Montag) auf die folgenden Wochen übertragen.
+// Krankmeldungen in den Zielwochen bleiben stehen, eine Krankmeldung in der Vorlage wird nicht mitkopiert.
+export function copyWeek(staffIds, monday, weeks) {
+  for (const id of staffIds) {
+    const plan = state.plan[id] || (state.plan[id] = {});
+    for (let d = 0; d < 7; d++) {
+      const ranges = plan[D.addDays(monday, d)]?.r || [];
+      for (let w = 1; w <= weeks; w++) {
+        const day = D.addDays(monday, d + 7 * w);
+        const cur = plan[day];
+        if (ranges.length) plan[day] = { ...(cur || {}), r: ranges.map(r => [...r]) };
+        else if (cur?.sick) plan[day] = { ...cur, r: [] };
+        else delete plan[day];
+      }
+    }
+  }
+  commit();
+}
+
 export function setStep(step) { state.ui.step = step; commit(true); }
 
 /* ---------- Angebot ---------- */
@@ -271,10 +291,10 @@ export function logout() { state.me = null; commit(); }
 
 /* ---------- Termine ---------- */
 
-export function book({ date, start, serviceId, staffId, name, useVoucher }) {
+export function book({ date, start, serviceId, staffId, name, useVoucher, ignoreId }) {
   const svc = service(serviceId);
   if (!svc) return null;
-  if (!freeSlots(date, svc.dur, staffId).some(s => s.start === start)) return null;
+  if (!freeSlots(date, svc.dur, staffId, ignoreId).some(s => s.start === start)) return null;
   const c = me();
   const a = {
     id: 'a' + uid(), date, start, dur: svc.dur, serviceId, label: svc.name, price: svc.price,

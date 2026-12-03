@@ -220,6 +220,8 @@ html.has-sheet .toast.is-in { transform: none; }
 .hero__lead { max-width: 36ch; font-size: 17px; }
 .hero__slots { display: flex; flex-direction: column; gap: 8px; width: 100%; }
 .hero__label { font-size: 14px; font-weight: 700; }
+.hero__slots .pills { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.hero__slots .pill { min-width: 0; padding-inline: 4px; }
 .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .tile { gap: 8px; padding: 18px; }
 .tile__big { font-size: 19px; font-weight: 800; letter-spacing: -0.01em; }
@@ -293,6 +295,12 @@ html.has-sheet .toast.is-in { transform: none; }
 .stamp.is-new { animation: stamp 300ms var(--ease-out); }
 @keyframes stamp { from { opacity: 0; transform: scale(0.8) rotate(-16deg); } to { opacity: 1; transform: none; } }
 .voucher { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px; }
+.links { display: flex; gap: 14px; }
+.suggest { background: var(--wash); }
+.suggest .btn { align-self: flex-start; }
+.resched { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 12px 14px; border-radius: var(--r-md); background: var(--paper); color: var(--ink-2); font-size: 14.5px; }
+.resched span { flex: 1 1 200px; }
+.sheet .seg__btn { min-width: 52px; }
 .voucher__icon { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 50%; background: var(--good-bg); color: var(--good); }
 
 /* ---------- Salon: Echtbetrieb ---------- */
@@ -475,9 +483,10 @@ html[data-side="platz"] #toast-root { bottom: calc(24px + env(safe-area-inset-bo
 /* ---------- Salon: Zentrale ---------- */
 
 .zen, .zen__main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.team { display: flex; gap: 6px; margin: 0 -16px; padding: 2px 16px; overflow-x: auto; scrollbar-width: none; }
+.staffchip.staffchip--add { width: 56px; }
+.team { display: flex; gap: 4px; margin: 0 -16px; padding: 2px 16px; overflow-x: auto; scrollbar-width: none; }
 .team::-webkit-scrollbar { display: none; }
-.staffchip { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: none; width: 78px; padding: 10px 4px; border: 0; border-radius: 20px; background: transparent; text-align: center;
+.staffchip { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: none; width: 70px; padding: 10px 4px; border: 0; border-radius: 20px; background: transparent; text-align: center;
   transition: background-color 150ms ease, transform 140ms var(--ease-out); }
 .staffchip:active { transform: scale(0.97); }
 .staffchip__text { display: flex; flex-direction: column; min-width: 0; max-width: 100%; }
@@ -489,6 +498,7 @@ html[data-side="platz"] #toast-root { bottom: calc(24px + env(safe-area-inset-bo
 .armed__dot { width: 12px; height: 12px; margin-top: 5px; border-radius: 50%; background: var(--c); }
 .armed__actions { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 @media (min-width: 1040px) {
+  .staffchip.staffchip--add { width: 100%; }
   .zen { display: grid; grid-template-columns: 220px minmax(0, 1fr) 410px; align-items: start; gap: 20px; }
   .team { flex-direction: column; margin: 0; padding: 0; overflow: visible; }
   .staffchip { flex-direction: row; gap: 12px; width: 100%; padding: 10px 12px; text-align: left; }

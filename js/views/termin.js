@@ -11,7 +11,8 @@ const STEPS = ['Was darf es sein?', 'Bei wem?', 'An welchem Tag?', 'Um wie viel 
 // Auswahl bleibt erhalten, solange die Seite offen ist.
 // staffSet: Person wurde schon gewählt (auch „egal"), der Schritt wird dann übersprungen.
 // dir: Richtung des letzten Schrittwechsels, nur für die kurze Bewegung beim Wechsel.
-const st = { step: 1, cat: null, serviceId: null, staffId: null, staffSet: false, date: null, start: null, y: null, m: null, voucher: true, dir: 0 };
+// reschedule: Termin, der verschoben wird. Er wird erst abgesagt, wenn der neue sicher steht.
+const st = { step: 1, cat: null, serviceId: null, staffId: null, staffSet: false, date: null, start: null, y: null, m: null, voucher: true, dir: 0, reschedule: null };
 
 const firstName = p => p.name.split(' ')[0];
 const slotText = sl => `${D.relDay(sl.date)} um ${D.time(sl.start)} Uhr`;
@@ -22,7 +23,7 @@ export function render(root, ctx, params) {
 
   // Vorauswahl von der Startseite oder Preisliste: so weit vorspringen, wie schon alles feststeht
   if (params) {
-    Object.assign(st, { serviceId: null, staffId: null, staffSet: false, date: null, start: null }, params);
+    Object.assign(st, { serviceId: null, staffId: null, staffSet: false, date: null, start: null, reschedule: null }, params);
     if ('staffId' in params) st.staffSet = true;
     if (params.serviceId) st.cat = store.service(params.serviceId)?.cat || st.cat;
     if (params.date) { const d = D.parse(params.date); st.y = d.getFullYear(); st.m = d.getMonth(); }
@@ -30,13 +31,16 @@ export function render(root, ctx, params) {
     st.dir = 0;
   }
   if (st.y == null) { const d = D.parse(t); st.y = d.getFullYear(); st.m = d.getMonth(); }
+  const old = st.reschedule ? s.appts.find(a => a.id === st.reschedule && a.status === 'booked') : null;
+  if (!old) st.reschedule = null;
+  const ig = st.reschedule;
 
   const cats = s.categories.filter(c => s.services.some(x => x.cat === c.id));
   if (!cats.some(c => c.id === st.cat)) st.cat = cats[0]?.id || null;
   const svc = store.service(st.serviceId);
   if (!svc) st.serviceId = null;
   if (st.staffId && !store.staffById(st.staffId)) { st.staffId = null; st.staffSet = false; }
-  const slots = svc && st.date ? store.freeSlots(st.date, svc.dur, st.staffId) : [];
+  const slots = svc && st.date ? store.freeSlots(st.date, svc.dur, st.staffId, ig) : [];
   if (st.start != null && !slots.some(x => x.start === st.start)) st.start = null;
   const chosen = slots.find(x => x.start === st.start) || null;
 
@@ -71,6 +75,9 @@ export function render(root, ctx, params) {
         h('p', { class: 'wiz__count' }, `Schritt ${st.step} von ${STEPS.length}`),
         h('div', { class: 'wiz__bar', 'aria-hidden': 'true' }, STEPS.map((_, i) => h('i', { class: i < st.step ? 'is-on' : '' }))))),
     h('h1', { class: 'title wiz__title' }, STEPS[st.step - 1]),
+    old ? h('p', { class: 'resched' }, icon('calendar', 18),
+      h('span', null, `Du verschiebst ${old.label} am ${D.shortDate(old.date)} um ${D.time(old.start)} Uhr. Der alte Termin bleibt, bis der neue steht.`),
+      h('button', { class: 'link', type: 'button', onclick: () => { st.reschedule = null; ctx.go('karte'); } }, 'Doch nicht')) : null,
     picked.length ? h('div', { class: 'picked' }, picked.map(([n, label]) => h('button', {
       class: 'chip chip--small chip--paper', type: 'button', 'aria-label': `${label} ändern`, onclick: () => go(n),
     }, label, icon('pencil', 14)))) : null,
@@ -101,7 +108,7 @@ function stepService(s, cats, go, stay) {
 /* ---------- Schritt 2: Person. Jede Zeile zeigt, wann dort zuerst etwas frei ist. ---------- */
 
 function stepPerson(s, svc, go) {
-  const any = store.nextFree(svc.dur, null, 1)[0];
+  const any = store.nextFree(svc.dur, null, 1, 42, st.reschedule)[0];
   const pick = staffId => go(3, { staffId, staffSet: true, date: null, start: null });
   return h('section', { class: 'card' },
     h('div', { class: 'choices' },
@@ -110,7 +117,7 @@ function stepPerson(s, svc, go) {
         h('span', { class: 'row__main' }, h('strong', null, 'Egal, wer frei ist'),
           h('span', { class: 'choice__sub' }, any ? `Schnellster Termin ${slotText(any)}` : 'In den nächsten Wochen ist nichts frei'))),
       s.staff.map(p => {
-        const next = store.nextFree(svc.dur, p.id, 1)[0];
+        const next = store.nextFree(svc.dur, p.id, 1, 42, st.reschedule)[0];
         return h('button', { class: 'choice', type: 'button', 'aria-pressed': String(p.id === st.staffId), disabled: !next, onclick: () => pick(p.id) },
           avatar(p, 40),
           h('span', { class: 'row__main' }, h('strong', null, firstName(p)),
@@ -121,7 +128,7 @@ function stepPerson(s, svc, go) {
 /* ---------- Schritt 3: Tag. Der schnellste Termin führt direkt zur Bestätigung. ---------- */
 
 function stepDay(svc, person, t, go, stay) {
-  const fastest = store.nextFree(svc.dur, st.staffId, 1)[0];
+  const fastest = store.nextFree(svc.dur, st.staffId, 1, 42, st.reschedule)[0];
   return h('section', { class: 'card' },
     fastest ? h('button', { class: 'fast', type: 'button', onclick: () => {
       const d = D.parse(fastest.date);
@@ -141,7 +148,7 @@ function stepDay(svc, person, t, go, stay) {
         stay({ y: n.y, m: n.m });
       },
       cell: (d, inMonth) => {
-        const free = inMonth ? store.freeSlots(d, svc.dur, st.staffId).length : 0;
+        const free = inMonth ? store.freeSlots(d, svc.dur, st.staffId, st.reschedule).length : 0;
         return h('button', {
           class: 'cal__day cal__day--pick' + (inMonth ? '' : ' is-out') + (d === t ? ' is-today' : '') + (d === st.date ? ' is-sel' : ''),
           type: 'button', disabled: !free, 'aria-pressed': String(d === st.date),
@@ -182,7 +189,7 @@ function stepConfirm(ctx, svc, slot, me) {
       h('span', null, 'Gutschein von der Stempelkarte einlösen')) : null,
     h('div', { class: 'summary__foot' },
       h('strong', { class: 'summary__price num' }, free ? 'gratis' : eur(svc.price)),
-      h('button', { class: 'btn btn--ink', type: 'button', onclick: () => (me ? finish(ctx, slot, {}) : askName(ctx, slot)) }, 'Termin buchen')));
+      h('button', { class: 'btn btn--ink', type: 'button', onclick: () => (me ? finish(ctx, slot, {}) : askName(ctx, slot)) }, st.reschedule ? 'Termin verschieben' : 'Termin buchen')));
 }
 
 // Ohne Konto fragen wir nur nach einem Namen. In der Demo wird nichts geprüft.
@@ -206,19 +213,26 @@ function askName(ctx, slot) {
 function finish(ctx, slot, { name }) {
   const svc = store.service(st.serviceId);
   const person = store.staffById(slot.staffId);
-  const a = store.book({ date: slot.date, start: slot.start, serviceId: svc.id, staffId: slot.staffId, name, useVoucher: st.voucher });
+  const moving = st.reschedule;
+  // Verschieben: alten Termin absagen und neuen buchen in einem Schritt. Klappt das Buchen nicht, bleibt der alte.
+  const a = store.batch(() => {
+    if (moving) store.setStatus(moving, 'cancelled');
+    const b = store.book({ date: slot.date, start: slot.start, serviceId: svc.id, staffId: slot.staffId, name, useVoucher: st.voucher, ignoreId: moving });
+    if (!b && moving) store.setStatus(moving, 'booked');
+    return b;
+  });
   if (!a) {
     closeSheet();
     toast('Diese Uhrzeit wurde gerade vergeben. Such dir bitte eine andere aus.');
     return;
   }
   // Für die nächste Buchung wieder vorn anfangen
-  Object.assign(st, { step: 1, serviceId: null, staffId: null, staffSet: false, date: null, start: null, voucher: true, dir: 0 });
+  Object.assign(st, { step: 1, serviceId: null, staffId: null, staffSet: false, date: null, start: null, voucher: true, dir: 0, reschedule: null });
   ctx.rerender();
   const me = store.me();
   swapSheet(h('div', { class: 'done' },
     h('span', { class: 'done__mark' }, icon('check', 30)),
-    h('h2', { class: 'h2' }, 'Termin gebucht'),
+    h('h2', { class: 'h2' }, moving ? 'Termin verschoben' : 'Termin gebucht'),
     h('p', null, `${svc.name} bei ${firstName(person)}`),
     h('p', null, `${D.longDate(a.date)} um ${D.time(a.start)} Uhr`),
     h('p', { class: 'muted' }, a.free ? 'Dein Gutschein ist eingelöst, dieser Besuch kostet nichts.'

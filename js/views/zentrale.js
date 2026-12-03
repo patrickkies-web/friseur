@@ -3,7 +3,7 @@
 import { CONFIG } from '../config.js';
 import * as store from '../store.js';
 import * as D from '../dates.js';
-import { h, put, icon, avatar, seg, calendar, pageHead, openSheet, closeSheet, sheetHead, field, toast, plural } from '../ui.js';
+import { h, put, icon, avatar, seg, calendar, pageHead, openSheet, swapSheet, closeSheet, sheetHead, field, toast, plural } from '../ui.js';
 import { redistribute } from '../live.js';
 
 const PS = CONFIG.planStart;
@@ -247,6 +247,27 @@ function staffSheet(ctx, person) {
     } }, 'Aus dem Team entfernen') : null), { label: 'Person' });
 }
 
+// Eine Woche als Vorlage für die nächsten Wochen nehmen: spart das Antippen Tag für Tag
+function repeatSheet(staff, monday) {
+  let weeks = 4;
+  let all = false;
+  const draw = () => h('div', { class: 'form' },
+    sheetHead('Woche wiederholen', `Die Woche vom ${D.shortDate(monday)} bis ${D.shortDate(D.addDays(monday, 6))} dient als Vorlage.`),
+    h('div', { class: 'field' }, h('span', { class: 'field__label' }, 'Für wie viele Wochen?'),
+      seg([2, 4, 8, 12].map(n => ({ value: n, label: String(n) })), weeks, v => { weeks = v; swapSheet(draw()); }, 'Anzahl Wochen')),
+    h('label', { class: 'check' },
+      h('input', { type: 'checkbox', id: 'repeat-all', checked: all, onchange: e => { all = e.target.checked; swapSheet(draw()); } }),
+      h('span', null, `Für das ganze Team, nicht nur für ${staff.name}`)),
+    h('p', { class: 'muted' }, `Ersetzt die Arbeitszeiten bis ${D.fullDate(D.addDays(monday, 7 * weeks + 6))}. Krankmeldungen bleiben stehen.`),
+    h('button', { class: 'btn btn--ink btn--wide', type: 'button', onclick: () => {
+      const snap = store.snapshot();
+      store.copyWeek(all ? store.get().staff.map(p => p.id) : [staff.id], monday, weeks);
+      closeSheet();
+      toast(`Übernommen für ${weeks} Wochen${all ? ', ganzes Team' : ''}.`, { undo: () => store.restore(snap) });
+    } }, `Für ${weeks} Wochen übernehmen`));
+  openSheet(draw(), { label: 'Woche wiederholen' });
+}
+
 function shiftSheet(ctx) {
   const name = h('input', { type: 'text', id: 'sh-name', placeholder: 'z. B. Mittelschicht', required: true, autocomplete: 'off' });
   const from = h('input', { type: 'time', id: 'sh-from', value: '10:00', step: '900', required: true });
@@ -281,6 +302,8 @@ export function render(root, ctx) {
   if (wide && !ui.date) ui.date = t;
   if (!wide && !document.querySelector('.sheet')) ui.date = null;
   const armed = s.shifts.find(x => x.id === ui.armed);
+  const shownToday = D.parse(t).getFullYear() === ui.y && D.parse(t).getMonth() === ui.m;
+  const repeatFrom = D.weekStart(ui.date || (shownToday ? t : D.iso(new Date(ui.y, ui.m, 1, 12))));
   const set = patch => { Object.assign(ui, patch); ctx.rerender({ smooth: true }); };
 
   put(root, pageHead('Zentrale', 'Wer arbeitet wann. Kunden können nur buchen, wenn hier jemand eingetragen ist.'));
@@ -323,7 +346,8 @@ export function render(root, ctx) {
       onNav: delta => { const n = D.shiftMonth(ui.y, ui.m, delta); set({ y: n.y, m: n.m }); },
       cell: (d, inMonth) => dayCell(ctx, staff, d, inMonth),
     }),
-    monthSummary(staff));
+    monthSummary(staff),
+    h('button', { class: 'btn btn--fog btn--wide', type: 'button', onclick: () => repeatSheet(staff, repeatFrom) }, icon('repeat', 18), `Woche ab ${D.shortDate(repeatFrom)} wiederholen`));
 
   put(root, h('div', { class: 'zen' },
     team,
