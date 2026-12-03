@@ -50,6 +50,26 @@ export function init() {
 export const get = () => state;
 export function subscribe(fn) { subs.add(fn); return () => subs.delete(fn); }
 
+/* ---------- Andere Fenster auf demselben Gerät ---------- */
+
+// Ändert ein anderes Fenster etwas (z. B. „Mein Platz" am selben Tablet), übernimmt dieses Fenster den Stand sofort
+// und meldet, was sich an Terminen geändert hat. Zwischen verschiedenen Geräten braucht das einen Server.
+const remoteSubs = new Set();
+export function onRemote(fn) { remoteSubs.add(fn); return () => remoteSubs.delete(fn); }
+
+window.addEventListener('storage', e => {
+  if (e.key !== KEY || !e.newValue || !state) return;
+  let next;
+  try { next = JSON.parse(e.newValue); } catch { return; }
+  const before = new Map(state.appts.map(a => [a.id, a.status]));
+  // Was von selbst bestätigt wurde, ist keine Meldung wert
+  const changes = next.appts.filter(a => before.get(a.id) !== a.status && !a.auto).map(a => ({ a, from: before.get(a.id) || null }));
+  state = next;
+  index = null;
+  subs.forEach(fn => fn());
+  if (changes.length) remoteSubs.forEach(fn => fn(changes));
+});
+
 // silent: speichern, aber die Ansicht nicht neu zeichnen (für das Malen im Stundenraster)
 let batching = 0;
 export function commit(silent) {

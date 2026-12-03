@@ -2,7 +2,7 @@
 
 import * as store from './store.js';
 import { CONFIG } from './config.js';
-import { h, icon, seg, closeSheet } from './ui.js';
+import { h, icon, seg, closeSheet, toast } from './ui.js';
 import * as Start from './views/start.js';
 import * as Termin from './views/termin.js';
 import * as Preise from './views/preise.js';
@@ -142,6 +142,16 @@ document.title = `Termin buchen bei ${CONFIG.salon.name}`;
 store.init();
 fromQuery();
 store.subscribe(() => update(true));
+
+// Was ein anderes Fenster geändert hat, kurz melden: wer, bei wem, was
+store.onRemote(changes => {
+  const { a, from } = changes[0];
+  const p = store.staffById(a.staffId);
+  const who = p ? `${p.name.split(' ')[0]}: ` : '';
+  const what = { active: 'ist jetzt dran', done: 'war da', noshow: 'nicht erschienen', cancelled: 'abgesagt', booked: from ? 'wartet wieder' : 'neu eingetragen' }[a.status] || 'geändert';
+  const more = changes.length > 1 ? ` (und ${changes.length - 1} weitere Änderung${changes.length > 2 ? 'en' : ''})` : '';
+  toast(`${who}${a.name} ${what}${more}`);
+});
 window.addEventListener('hashchange', () => update(false));
 render();
 
