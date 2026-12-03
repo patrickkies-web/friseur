@@ -4,6 +4,7 @@ import { CONFIG } from '../config.js';
 import * as store from '../store.js';
 import * as D from '../dates.js';
 import { h, put, icon, avatar, seg, calendar, pageHead, openSheet, closeSheet, sheetHead, field, toast, plural } from '../ui.js';
+import { redistribute } from '../live.js';
 
 const PS = CONFIG.planStart;
 const PE = CONFIG.planEnd;
@@ -104,6 +105,8 @@ function dayEditor(ctx, staff, date, inSheet) {
     const per = step / Q;
     const plan = store.dayPlan(staff.id, date) || { r: [] };
     const sick = !!plan.sick;
+    const until = date === D.today() ? store.now() : date > D.today() ? -1 : Infinity;
+    const orphans = store.apptsOn(date).filter(a => a.staffId === staff.id && a.status === 'booked' && a.start + a.dur > until).length;
     const slots = toSlots(plan.r);
     const total = h('strong', { class: 'ed__total num' });
     const detail = h('span', { class: 'muted num' });
@@ -187,6 +190,8 @@ function dayEditor(ctx, staff, date, inSheet) {
             : `${staff.name} ist krank gemeldet und an diesem Tag nicht buchbar.${hit ? ` ${plural(hit, 'gebuchter Termin ist', 'gebuchte Termine sind')} betroffen.` : ''}`);
         }) }, sick ? 'Wieder gesund' : 'Krank melden')),
       sick ? h('p', { class: 'ed__sick' }, 'Krank gemeldet. Die geplanten Zeiten bleiben gespeichert und gelten wieder, sobald du die Krankmeldung aufhebst.') : null,
+      sick && orphans ? h('button', { class: 'btn btn--ink btn--wide', type: 'button', onclick: () => { redistribute(staff, date); refreshDay(ctx, staff, date); build(); } },
+        `${plural(orphans, 'Termin', 'Termine')} an Kollegen verteilen`) : null,
       h('div', { class: 'chips chips--scroll' },
         s.shifts.map(sh => h('button', { class: 'chip chip--small', type: 'button', disabled: sick, onclick: () => change(() => store.setRanges(staff.id, date, [[sh.start, sh.end]], true)) },
           `${sh.name} ${D.time(sh.start)}–${D.time(sh.end)}`)),

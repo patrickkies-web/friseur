@@ -353,11 +353,16 @@ html.has-sheet .toast.is-in { transform: none; }
 /* Gerade aktive Gäste */
 .nowpanel { gap: 14px; padding: 24px 22px; border-radius: var(--r-xl); }
 .nowpanel__sub { color: var(--ink-2); font-size: 14px; }
+.nowpanel__actions { display: flex; flex-direction: column; gap: 8px; }
+.nowpanel__actions .btn--paper { min-height: 52px; }
+.banner { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; background: var(--warn-bg); }
+.banner p { flex: 1 1 220px; color: var(--warn); font-size: 15px; }
+.banner strong { font-weight: 800; }
 .now { display: flex; flex-direction: column; gap: 10px; padding: 18px; border-radius: var(--r-lg); background: rgba(255, 255, 255, 0.84); }
 .now__top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
 .now__name { font-size: 28px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; }
 .now__staff { display: inline-flex; align-items: center; gap: 8px; flex: none; font-size: 14px; font-weight: 700; }
-.now__stamp { display: flex; align-items: center; gap: 8px; font-size: 14.5px; }
+.now__stamp { display: flex; align-items: center; gap: 8px; color: var(--ink-2); font-size: 14.5px; font-weight: 600; }
 .now__actions { display: flex; flex-direction: column; gap: 8px; }
 .now__main { display: flex; gap: 8px; }
 .now__main > .btn { flex: 1; min-width: 0; }

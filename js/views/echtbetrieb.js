@@ -3,8 +3,8 @@
 
 import * as store from '../store.js';
 import * as D from '../dates.js';
-import { h, put, icon, avatar, pageHead, toast, openSheet, swapSheet, closeSheet, sheetHead } from '../ui.js';
-import { firstName, call, noShow, nextUp, urgency, stampLine, nowActions, actionSheet, dayTimeline } from '../live.js';
+import { h, put, icon, avatar, pageHead, toast, openSheet, swapSheet, closeSheet, sheetHead, plural } from '../ui.js';
+import { firstName, call, noShow, nextUp, urgency, stampInfo, nowActions, actionSheet, dayTimeline, walkInSheet, redistribute } from '../live.js';
 
 // open: aufgeklappter Chip. cal: Person, deren Kalender offen ist.
 const ui = { open: null, showAll: false, allClosed: false, cal: null };
@@ -25,7 +25,7 @@ function activeCard(a, now) {
       h('span', { class: 'now__staff' }, avatar(p, 32), p ? `bei ${firstName(p)}` : 'ohne Person')),
     h('p', null, `${a.label}, ${a.dur} Min., geplant für ${D.time(a.start)} Uhr`),
     h('p', { class: 'muted' }, now < end ? `Laut Plan noch etwa ${end - now} Min.` : `Laut Plan seit ${now - end} Min. fertig`),
-    stampLine(a),
+    stampInfo(a),
     nowActions(a, now));
 }
 
@@ -36,7 +36,8 @@ function queueChip(a, now, busy) {
   const open = ui.open === a.id;
   const sick = !!store.dayPlan(a.staffId, a.date)?.sick;
   const due = u.level === 'due' || u.level === 'late';
-  const flag = sick ? h('small', { class: 'is-sick' }, 'krank') : busy.has(a.staffId) ? h('small', null, 'beschäftigt') : null;
+  const from = a.movedFrom && store.staffById(a.movedFrom);
+  const flag = sick ? h('small', { class: 'is-sick' }, 'krank') : from ? h('small', null, `statt ${firstName(from)}`) : busy.has(a.staffId) ? h('small', null, 'beschäftigt') : null;
   const more = h('div', { class: 'q__more', inert: !open },
     h('div', { class: 'q__inner' }, h('div', { class: 'q__pad' },
       h('p', { class: 'q__detail' }, `${a.label}, ${a.dur} Min.${p ? ', bei ' + p.name : ''}`),
@@ -108,6 +109,8 @@ export function render(root, ctx) {
   const team = s.staff.map(p => ({ p, plan: store.dayPlan(p.id, t) }));
   const inHouse = team.filter(x => x.plan && !x.plan.sick && x.plan.r.length).length;
   const sick = team.filter(x => x.plan?.sick).length;
+  // Wer krank ist und heute noch Gäste hat: einmal antippen, und die Kollegen übernehmen
+  const sickLoad = team.filter(x => x.plan?.sick).map(x => ({ p: x.p, n: waiting.filter(a => a.staffId === x.p.id).length })).filter(x => x.n);
   const stale = !all.length && s.seededOn !== t;
   if (ui.cal && !store.staffById(ui.cal)) ui.cal = null;
   if (!waiting.some(a => a.id === ui.open)) ui.open = null;
@@ -127,26 +130,32 @@ export function render(root, ctx) {
 
     h('div', { class: 'live' },
       h('div', { class: 'live__col' },
+        h('section', { class: 'card wash nowpanel', style: { viewTransitionName: 'sec-now' } },
+          h('div', { class: 'card__head' }, h('h2', { class: 'h2' }, 'Gerade aktiv'),
+            h('p', { class: 'nowpanel__sub' }, active.length ? (active.length === 1 ? 'Ein Gast wird gerade bedient.' : `${active.length} Gäste werden gerade bedient.`) : 'Gerade wird niemand bedient.')),
+          active.map(a => activeCard(a, now)),
+          h('div', { class: 'nowpanel__actions' },
+            next ? h('button', { class: 'btn btn--ink btn--wide queue__next', type: 'button', onclick: () => call(next) },
+              h('span', { class: 'queue__bell' }, icon('bell', 20)),
+              h('span', { class: 'queue__text' }, h('strong', null, 'Nächsten aufrufen'),
+                h('span', null, `${D.time(next.start)} Uhr, ${next.name}${nextStaff ? ' bei ' + firstName(nextStaff) : ''}`))) : null,
+            h('button', { class: 'btn btn--paper btn--wide', type: 'button', onclick: () => walkInSheet() }, icon('plus', 20), 'Laufkunde'))),
+
+        sickLoad.map(({ p, n }) => h('section', { class: 'card banner' },
+          h('p', null, h('strong', null, `${firstName(p)} ist krank gemeldet`), ` und hat heute noch ${plural(n, 'Termin', 'Termine')}.`),
+          h('button', { class: 'btn btn--ink', type: 'button', onclick: () => redistribute(p, t) }, 'An Kollegen verteilen'))),
+
         h('section', { class: 'card', style: { viewTransitionName: 'sec-queue' } },
           h('div', { class: 'card__head' },
             h('h2', { class: 'h2' }, 'Als Nächstes dran'),
             h('p', { class: 'muted' }, waiting.length
               ? `${waiting.length} warten. ${auto ? 'Nach dem Termin bestätigt sich jeder Besuch von selbst.' : 'Die Farbe zeigt, wie bald. Antippen für mehr.'}`
               : (all.length ? 'Heute wartet niemand mehr.' : 'Für heute ist nichts gebucht.'))),
-          next ? h('button', { class: 'btn btn--ink btn--wide queue__next', type: 'button', onclick: () => call(next) },
-            h('span', { class: 'queue__bell' }, icon('bell', 20)),
-            h('span', { class: 'queue__text' }, h('strong', null, 'Nächsten aufrufen'),
-              h('span', null, `${D.time(next.start)} Uhr, ${next.name}${nextStaff ? ' bei ' + firstName(nextStaff) : ''}${busy.has(next.staffId) ? ', noch beschäftigt' : ''}`))) : null,
           waiting.length ? h('div', { class: 'queue' }, shown.map(a => queueChip(a, now, busy))) : null,
           waiting.length > QUEUE_SHORT ? h('button', { class: 'btn btn--small btn--fog', type: 'button', onclick: () => { ui.showAll = !ui.showAll; ctx.rerender(smooth); } },
             ui.showAll ? 'Weniger zeigen' : `Alle ${waiting.length} zeigen`) : null)),
 
       h('div', { class: 'live__col' },
-        h('section', { class: 'card wash nowpanel', style: { viewTransitionName: 'sec-now' } },
-          h('div', { class: 'card__head' }, h('h2', { class: 'h2' }, 'Gerade aktiv'),
-            h('p', { class: 'nowpanel__sub' }, active.length ? (active.length === 1 ? 'Ein Gast wird gerade bedient.' : `${active.length} Gäste werden gerade bedient.`) : 'Gerade wird niemand bedient.')),
-          active.map(a => activeCard(a, now))),
-
         h('section', { class: 'card', style: { viewTransitionName: 'sec-team' } },
           h('div', { class: 'card__head' },
             h('h2', { class: 'h2' }, `${inHouse} von ${s.staff.length} im Haus`),

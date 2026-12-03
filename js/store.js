@@ -319,7 +319,77 @@ function apply(a, status, { stamp = true } = {}) {
   }
   a.status = status;
   a.changed = Date.now();
+  if ((status === 'done' || status === 'noshow') && a.date === D.today()) a.endedAt = now();
+  else delete a.endedAt;
   return result;
+}
+
+/* ---------- Laufkunden ---------- */
+
+// Wann jemand ohne Termin frühestens drankommt: in Fünf-Minuten-Schritten ab jetzt, bei der angegebenen Person
+// oder bei dem, der zuerst frei ist (bei Gleichstand: wer heute weniger Gäste hat).
+export function walkInSlot(dur, staffId) {
+  const t = D.today();
+  const m = now();
+  const from = Math.ceil(m / 5) * 5;
+  const day = byDate(t).filter(a => OCCUPIED.has(a.status));
+  let best = null;
+  state.staff.forEach((s, i) => {
+    if (staffId && s.id !== staffId) return;
+    const p = dayPlan(s.id, t);
+    if (!p || p.sick) return;
+    const mine = day.filter(a => a.staffId === s.id);
+    // Wer im Stuhl sitzt, belegt mindestens noch fünf Minuten; wer früher fertig war, gibt die Zeit frei
+    const busy = mine.map(a => [a.start, a.status === 'active' ? Math.max(a.start + a.dur, m + 5)
+      : a.status === 'done' && a.endedAt != null ? Math.min(a.start + a.dur, Math.max(a.start, a.endedAt)) : a.start + a.dur]);
+    for (const [rs, re] of p.r) {
+      for (let st = Math.max(from, Math.ceil(rs / 5) * 5); st + dur <= re; st += 5) {
+        if (busy.some(([a, b]) => st < b && st + dur > a)) continue;
+        if (!best || st < best.start || (st === best.start && (mine.length < best.load || (mine.length === best.load && i < best.i)))) {
+          best = { staffId: s.id, start: st, load: mine.length, i };
+        }
+        break;
+      }
+    }
+  });
+  return best ? { staffId: best.staffId, start: best.start } : null;
+}
+
+export function addWalkIn({ name, serviceId, staffId, start, active }) {
+  const svc = service(serviceId);
+  if (!svc) return null;
+  const t = D.today();
+  const n = state.appts.filter(a => a.date === t && a.walkIn).length + 1;
+  const a = {
+    id: 'a' + uid(), date: t, start, dur: svc.dur, serviceId, label: svc.name, price: svc.price, staffId,
+    name: name || `Laufkunde ${n}`, customerId: null, status: active ? 'active' : 'booked', walkIn: true, changed: Date.now(),
+  };
+  state.appts.push(a);
+  commit();
+  return a;
+}
+
+/* ---------- Krank: Termine an Kollegen geben ---------- */
+
+// Jeder offene Termin geht an jemanden, der zur selben Zeit da ist und frei hat (wer weniger Gäste hat, zuerst).
+// Was bei niemandem passt, bleibt liegen und wird gemeldet.
+export function reassign(date, fromId) {
+  const m = date === D.today() ? now() : -1;
+  const day = byDate(date);
+  const todo = day.filter(a => a.staffId === fromId && a.status === 'booked' && a.start + a.dur > m).sort((x, y) => x.start - y.start);
+  let moved = 0, stuck = 0;
+  for (const a of todo) {
+    const free = state.staff.map((s, i) => ({ s, i })).filter(({ s }) => {
+      if (s.id === fromId) return false;
+      const p = dayPlan(s.id, date);
+      if (!p || p.sick || !p.r.some(([rs, re]) => rs <= a.start && a.start + a.dur <= re)) return false;
+      return !day.some(b => b.staffId === s.id && OCCUPIED.has(b.status) && a.start < b.start + b.dur && a.start + a.dur > b.start);
+    }).map(x => ({ ...x, load: day.filter(b => b.staffId === x.s.id && OCCUPIED.has(b.status)).length }))
+      .sort((x, y) => x.load - y.load || x.i - y.i);
+    if (free.length) { a.movedFrom = fromId; a.staffId = free[0].s.id; moved++; } else stuck++;
+  }
+  if (moved) commit();
+  return { moved, stuck };
 }
 
 /* ---------- Erscheinen als Standard ---------- */
@@ -481,6 +551,8 @@ function seed() {
   // Mehmet hat neun Stempel und sitzt gerade im Stuhl: Bestätigen füllt seine Karte.
   const current = todays[doneN];
   if (current) Object.assign(current, { name: customers[1].name, customerId: customers[1].id, status: 'active' });
+  // Wer schon fertig ist, war es spätestens jetzt (die Demo-Uhr steht zehn Minuten nach Mehmets Beginn)
+  if (current) todays.forEach(x => { if (x.status === 'done' || x.status === 'noshow') x.endedAt = Math.min(x.start + x.dur, Math.max(x.start, current.start + 10)); });
   // Paul hat schon wieder gebucht.
   const later = appts.find(a => a.date > D.addDays(t, 8) && a.status === 'booked' && !a.customerId);
   if (later) Object.assign(later, { name: customers[5].name, customerId: customers[5].id });

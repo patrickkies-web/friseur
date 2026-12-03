@@ -4,7 +4,7 @@
 import * as store from '../store.js';
 import * as D from '../dates.js';
 import { h, put, icon, avatar, toast, openSheet, closeSheet, sheetHead } from '../ui.js';
-import { firstName, call, noShow, urgency, stampLine, nowActions, actionSheet, dayTimeline } from '../live.js';
+import { firstName, call, noShow, urgency, stampInfo, nowActions, actionSheet, dayTimeline, walkInSheet } from '../live.js';
 
 // Wer an diesem Gerät arbeitet, merkt sich nur dieses Gerät, nicht der Salon
 const DEVICE_KEY = 'friseur-platz';
@@ -94,26 +94,32 @@ export function render(root, ctx) {
       h('h2', { class: 'mine__label' }, 'Gerade bei dir'),
       h('p', { class: 'mine__name' }, cur.name),
       h('p', null, `${cur.label}, seit ${Math.max(0, now - cur.start)} Min.${end > now ? `, noch etwa ${end - now} Min.` : ''}`),
-      stampLine(cur, 'platz'),
+      stampInfo(cur),
       nowActions(cur, now, true));
   } else if (next) {
     const u = urgency(next.start - now);
     const due = u.level === 'due' || u.level === 'late';
+    const soon = next.start <= now + 30;
     focus = h('section', { class: 'card wash mine', style: { viewTransitionName: 'a-' + next.id } },
       h('h2', { class: 'mine__label' }, 'Als Nächstes'),
       h('p', { class: 'mine__name' }, next.name),
       h('p', null, `${next.label}, ${D.time(next.start)} Uhr `, h('span', { class: `mine__when q--${u.level}` }, u.text)),
-      h('div', { class: 'now__actions' },
+      soon ? h('div', { class: 'now__actions' },
         h('div', { class: 'now__main' },
           h('button', { class: 'btn btn--ink btn--xl', type: 'button', onclick: () => call(next) }, icon('bell', 22), `${next.name.split(' ')[0]} aufrufen`),
           h('button', { class: 'iconbtn iconbtn--line', type: 'button', 'aria-label': 'Mehr Möglichkeiten', onclick: () => actionSheet(next) }, icon('more', 20))),
-        due ? h('button', { class: 'btn btn--line now__only', type: 'button', onclick: () => noShow(next) }, 'Nicht erschienen') : null));
+        due ? h('button', { class: 'btn btn--line now__only', type: 'button', onclick: () => noShow(next) }, 'Nicht erschienen') : null)
+        : h('p', { class: 'muted' }, 'Bis dahin hast du Zeit, zum Beispiel für einen Laufkunden.'));
   } else {
     focus = h('section', { class: 'card wash mine' },
       h('p', { class: 'mine__name' }, plan?.sick ? 'Gute Besserung' : !working ? 'Heute hast du frei' : mine.length ? 'Alle sind versorgt' : 'Heute ist bei dir nichts gebucht'),
       h('p', null, plan?.sick ? 'Du bist für heute krank gemeldet. Deine Termine sieht die Zentrale.'
         : !working ? 'Unten siehst du, wann du wieder dran bist.' : mine.length ? 'Für heute wartet niemand mehr auf dich. Schönen Feierabend!' : 'Laufkunden trägt die Zentrale ein.'));
   }
+
+  const idle = working && !cur && (!next || next.start > now + 30);
+  const walkIn = working ? h('button', { class: 'btn btn--wide ' + (idle ? 'btn--ink btn--xl' : 'btn--paper'), type: 'button', onclick: () => walkInSheet({ staffId: me.id }) },
+    icon('plus', 22), 'Laufkunde bei mir') : null;
 
   put(root,
     h('header', { class: 'me' },
@@ -125,6 +131,7 @@ export function render(root, ctx) {
       h('span', { class: 'clock clock--static num', 'aria-label': `Uhrzeit ${D.time(now)}` }, h('strong', null, D.time(now)))),
 
     focus,
+    walkIn,
 
     later.length ? h('section', { class: 'card' },
       h('div', { class: 'card__head' }, h('h2', { class: 'h2' }, cur ? 'Danach' : 'Später'), h('p', { class: 'muted' }, `${later.length} ${later.length === 1 ? 'Gast wartet' : 'Gäste warten'} noch auf dich`)),

@@ -4,15 +4,12 @@
 import { CONFIG } from './config.js';
 import * as store from './store.js';
 import * as D from './dates.js';
-import { h, icon, avatar, toast, openSheet, closeSheet, sheetHead } from './ui.js';
+import { h, icon, avatar, toast, openSheet, closeSheet, sheetHead, field, plural } from './ui.js';
 
 const PX_PER_MIN = 1.4;   // Höhe der Zeitleiste
 const NEXT_WINDOW = 30;   // „Fertig und Nächster" bietet Gäste an, deren Termin in spätestens 30 Minuten ist
 
 export const firstName = p => p.name.split(' ')[0];
-
-// Stempel ja oder nein je Termin. Fehlt der Eintrag, gibt es einen Stempel.
-const stampChoice = {};
 
 /* ---------- Aktionen. Jede lässt sich im Hinweis darunter zurücknehmen. ---------- */
 
@@ -22,7 +19,6 @@ export function undoable(fn, msg) {
   toast(typeof msg === 'function' ? msg(res) : msg, { undo: () => store.restore(snap) });
 }
 
-const takeStamp = a => { const s = stampChoice[a.id] !== false; delete stampChoice[a.id]; return s; };
 const doneText = (a, r) => (r.voucher ? `Karte voll: ${a.name} hat einen Gutschein bekommen.`
   : r.stamped ? `Bestätigt. Der Stempel ist auf der Karte von ${a.name}.` : `${a.name} ist fertig.`);
 
@@ -31,16 +27,14 @@ export const noShow = a => undoable(() => store.setStatus(a.id, 'noshow'), `${a.
 export const backToQueue = a => undoable(() => store.setStatus(a.id, 'booked'), `${a.name} steht wieder in der Warteliste.`);
 export const cancel = a => undoable(() => store.setStatus(a.id, 'cancelled'), 'Termin abgesagt.');
 
-export function confirmVisit(a) {
-  const stamp = takeStamp(a);
+export function confirmVisit(a, { stamp = true } = {}) {
   undoable(() => store.setStatus(a.id, 'done', { stamp }), r => doneText(a, r));
 }
 
 // Ein Tipp für zwei Dinge: aktuellen Gast bestätigen und den nächsten desselben Friseurs aufrufen.
 export function finishAndNext(a, next) {
-  const stamp = takeStamp(a);
   undoable(() => store.batch(() => {
-    const r = store.setStatus(a.id, 'done', { stamp });
+    const r = store.setStatus(a.id, 'done');
     store.setStatus(next.id, 'active');
     return r;
   }), r => `${doneText(a, r).replace(/\.$/, '')}. Jetzt ist ${next.name} dran.`);
@@ -50,13 +44,19 @@ export function finishAndNext(a, next) {
 export const nextFor = (staffId, now) => store.apptsOn(D.today())
   .find(a => a.staffId === staffId && a.status === 'booked' && a.start <= now + NEXT_WINDOW) || null;
 
-// Wer als Nächstes aufgerufen wird: der früheste wartende Gast. Ist dessen Friseur noch beschäftigt,
-// darf jemand vorrücken, dessen Friseur frei ist, aber nur, wenn sein Termin in spätestens 15 Minuten ist.
+// Wer als Nächstes aufgerufen werden kann: der früheste wartende Gast, dessen Friseur gerade frei ist
+// und dessen Termin in spätestens 30 Minuten ist. Ist der Friseur noch beschäftigt, kommt der Gast
+// mit „Fertig und Nächster" dran, nicht über diesen Knopf.
 export function nextUp(list, now) {
   const busy = new Set(list.filter(a => a.status === 'active').map(a => a.staffId));
-  const open = list.filter(a => a.status === 'booked');
-  if (open[0] && !busy.has(open[0].staffId)) return open[0];
-  return open.find(a => !busy.has(a.staffId) && a.start <= now + 15) || open[0] || null;
+  return list.find(a => a.status === 'booked' && !busy.has(a.staffId) && a.start <= now + NEXT_WINDOW) || null;
+}
+
+// Termine einer krank gemeldeten Person an Kollegen geben
+export function redistribute(staff, date) {
+  undoable(() => store.reassign(date, staff.id), r => (r.moved
+    ? `${plural(r.moved, 'Termin', 'Termine')} von ${firstName(staff)} an Kollegen gegeben.${r.stuck ? ` ${plural(r.stuck, 'Termin passt', 'Termine passen')} bei niemandem, bitte absagen oder verschieben.` : ''}`
+    : 'Zu diesen Zeiten hat niemand frei. Bitte absagen oder verschieben.'));
 }
 
 /* ---------- Restzeit: Text und Farbstufe ---------- */
@@ -72,14 +72,13 @@ export function urgency(min) {
 
 /* ---------- Bausteine ---------- */
 
-export function stampLine(a, where = 'now') {
+// Nur zur Auskunft, was beim Bestätigen passiert. Ohne Kundenkonto steht hier nichts.
+export function stampInfo(a) {
   const c = store.customer(a.customerId);
   const T = CONFIG.loyalty.target;
-  if (!c) return h('p', { class: 'now__stamp muted' }, 'Kein Kundenkonto, deshalb kein Stempel');
+  if (!c) return null;
   if (a.free) return h('p', { class: 'now__stamp' }, icon('gift', 18), 'Gutschein eingelöst, dieser Besuch ist gratis');
-  return h('label', { class: 'check now__stamp' },
-    h('input', { type: 'checkbox', id: `stamp-${where}-${a.id}`, checked: stampChoice[a.id] !== false, onchange: e => { stampChoice[a.id] = e.target.checked; } }),
-    h('span', null, `Stempel geben, bisher ${c.stamps} von ${T}`));
+  return h('p', { class: 'now__stamp' }, icon('scissors', 18), c.stamps + 1 >= T ? 'Bekommt den letzten Stempel und damit einen Gutschein' : `Bekommt Stempel ${c.stamps + 1} von ${T}`);
 }
 
 // Knöpfe für einen Gast, der gerade bedient wird. big: große Knöpfe für „Mein Platz".
@@ -106,9 +105,10 @@ export function actionSheet(a) {
   openSheet(h('div', { class: 'form' },
     sheetHead(a.name, `${D.relDay(a.date)} um ${D.time(a.start)} Uhr, ${a.label}${p ? ' bei ' + p.name : ''}`),
     a.auto ? h('p', { class: 'muted' }, 'Nach dem Termin von selbst als „war da" bestätigt.') : null,
-    open && reached ? stampLine(a, 'sheet') : null,
+    a.movedFrom ? h('p', { class: 'muted' }, `Übernommen von ${store.staffById(a.movedFrom)?.name || 'einer Kollegin oder einem Kollegen'}.`) : null,
     a.status === 'booked' && a.date === D.today() ? act('Aufrufen', () => call(a), 'btn--ink') : null,
     open && reached ? act('War da, Besuch bestätigen', () => confirmVisit(a), a.status === 'active' ? 'btn--ink' : 'btn--fog') : null,
+    open && reached && store.customer(a.customerId) && !a.free ? act('War da, aber ohne Stempel', () => confirmVisit(a, { stamp: false })) : null,
     open && reached ? act('Nicht erschienen', () => noShow(a)) : null,
     a.status === 'done' ? act('Doch nicht erschienen', () => noShow(a)) : null,
     a.status === 'noshow' ? act('Doch erschienen', () => confirmVisit(a)) : null,
@@ -117,6 +117,44 @@ export function actionSheet(a) {
     !open ? act('Wieder in die Warteliste', () => backToQueue(a)) : null,
     !reached && open ? h('p', { class: 'muted' }, 'Ob der Gast da war, bestätigst du am Tag des Termins.') : null),
   { label: 'Termin von ' + a.name });
+}
+
+/* ---------- Laufkunde ---------- */
+
+// Ein Gast ohne Termin: Leistung antippen, auf Wunsch Person und Name, dann „Jetzt drannehmen".
+// staffId: auf „Mein Platz" ist die Person schon klar.
+export function walkInSheet({ staffId: fixed } = {}) {
+  const s = store.get();
+  const t = D.today();
+  let svcId = (s.services.find(x => x.top) || s.services[0])?.id;
+  let who = fixed || null;
+  const name = h('input', { type: 'text', id: 'walkin-name', placeholder: 'Wenn du ihn weißt', autocomplete: 'off' });
+  const body = h('div', { class: 'form' });
+  const chip = (label, on, fn) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(on), onclick: fn }, label);
+  const draw = () => {
+    const svc = store.service(svcId);
+    const slot = svc ? store.walkInSlot(svc.dur, who) : null;
+    const soon = slot && slot.start <= store.now() + 5;
+    const p = slot && store.staffById(slot.staffId);
+    const present = s.staff.filter(x => store.isPresent(x.id, t));
+    body.replaceChildren(
+      sheetHead(fixed ? 'Laufkunde bei dir' : 'Laufkunde', 'Leistung antippen, der Rest ist vorausgefüllt.'),
+      s.services.length ? h('div', { class: 'chips' }, s.services.map(x => chip(x.name, x.id === svcId, () => { svcId = x.id; draw(); })))
+        : h('p', { class: 'empty' }, 'Es gibt noch keine Leistungen. Leg sie unter „Angebot" an.'),
+      fixed || present.length < 2 ? null : h('div', { class: 'field' }, h('span', { class: 'field__label' }, 'Bei wem?'),
+        h('div', { class: 'chips' }, chip('Wer zuerst frei ist', !who, () => { who = null; draw(); }),
+          present.map(x => chip(firstName(x), who === x.id, () => { who = x.id; draw(); })))),
+      field('Name', name, 'Freiwillig. Ohne Namen heißt der Gast „Laufkunde" mit Nummer.'),
+      slot ? h('button', { class: 'btn btn--ink btn--wide btn--xl', type: 'button', onclick: () => {
+        const n = name.value.trim();
+        closeSheet();
+        undoable(() => store.addWalkIn({ name: n, serviceId: svcId, staffId: slot.staffId, start: slot.start, active: soon }),
+          a => (soon ? `${a.name} ist jetzt bei ${firstName(p)}.` : `${a.name} ist um ${D.time(slot.start)} Uhr bei ${firstName(p)} eingetragen.`));
+      } }, soon ? `Jetzt drannehmen${fixed ? '' : ' bei ' + firstName(p)}` : `Um ${D.time(slot.start)} Uhr${fixed ? '' : ' bei ' + firstName(p)} eintragen`)
+        : svc ? h('p', { class: 'empty' }, fixed ? 'Dafür hast du heute keine Zeit mehr frei.' : 'Dafür hat heute niemand mehr Zeit frei.') : null);
+  };
+  draw();
+  openSheet(body, { label: 'Laufkunde eintragen' });
 }
 
 /* ---------- Ein Tag als Zeitleiste ---------- */
